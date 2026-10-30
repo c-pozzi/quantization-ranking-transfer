@@ -12,7 +12,7 @@ throughput/memory results.
 | AWQ sanity check (vs plain RTN W4) | ✅ AWQ helps; drop is intrinsic to 4-bit on 1B |
 | Track B mapping validation (6 real layers, stand-in quantizers) | ✅ done on laptop |
 | Track B full-model PCM timing | ⬜ needs ~45 GB RAM; never completed (laptop OOM) |
-| Track B perplexity eval (`eval_analog.py`) | 🟡 smoke test: digital = ideal (ppl 14.352, exact) ✅; PCM tile-by-tile programming works memory-wise (~11 GB RAM) but is very slow (>10 min, unfinished) |
+| Track B perplexity eval (`eval_analog.py`) | 🟡 smoke test done: digital = ideal (ppl 14.352, exact) ✅; PCM 1 day ppl 47.83 (1 seed). Works (peak RAM 16.7 GB, eval on GPU 5 s) but PCM programming takes 21 min per config, too slow for the full sweep |
 | Literature map | ⬜ not started |
 | Cross-track analysis / plots (`analysis/`) | ⬜ not started |
 | Track C (EnCharge hardware) | ⬜ later; only normalized ratios go in `results/encharge/` |
@@ -48,14 +48,17 @@ Weight GiB come from vLLM's "Model loading took X GiB" log line (see pending #2)
 
 ## Pending tasks (roughly in order)
 
-1. **Speed up PCM programming in `eval_analog.py`, then finish the smoke test.**
-   Smoke test (BF16, 8 windows × 512 tokens): digital and ideal both ppl
-   14.352 (exact match, ~2 s eval each, ideal build 14 s). `pcm_1d` was still
-   programming after >10 min on CPU (~3,700 tiles of 512×512), RAM ~11 GB, so
-   the memory fix works but speed doesn't. Likely causes: `gc.collect()` after
-   every tile in `program_tilewise`, and programming on CPU. Try: gc every
-   ~100 tiles; move each tile to CUDA before `drift_weights` (or the whole
-   model if it fits once buffers are freed); print progress.
+1. **Speed up PCM programming in `eval_analog.py`, then run the full sweep.**
+   Smoke test (BF16, 8 windows × 512 tokens, 1 seed):
+   digital 14.352 | ideal 14.352 (exact) | **pcm_1d 47.83** (3.3× worse).
+   Times: ideal build 14 s; **pcm_1d build 1,244 s** (tile-by-tile programming
+   on CPU, ~3,700 tiles of 512×512), eval 5 s on GPU; peak RAM 16.7 GB. Memory
+   fix works; speed is the blocker (full sweep = 5 models × 6 noisy configs ×
+   3 seeds). Likely causes: `gc.collect()` after every tile in
+   `program_tilewise`, and programming on CPU. Try: gc every ~100 tiles; move
+   each tile to CUDA before `drift_weights`; print progress. Also sanity-check
+   the PCM degradation level (47.8 ppl after 1 day with global drift
+   compensation) against AIHWKit LLM results in the literature.
    Rerun:
    `cd scripts/eval_aihwkit && ../../.venv/bin/python eval_analog.py --model ../../checkpoints/Llama-3.2-1B --name smoke_bf16 --configs digital ideal pcm_1d --seeds 1 --n_windows 8 --out_dir /tmp/smoke`
    Then run all configs for bf16, rtn_int8, awq_w4, fp8_block (and rtn_w4).
