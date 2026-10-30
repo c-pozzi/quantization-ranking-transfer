@@ -1,0 +1,32 @@
+{
+  "name": "bf16",
+  "model": "checkpoints/Llama-3.2-1B",
+  "load_s": 136.0139488699997,
+  "weights_gib_vllm": null,
+  "checkpoint_gib_disk": 2.3018993511795998,
+  "gpu_mem_used_mib_after": 19608.0,
+  "gpu_memory_utilization": 0.85,
+  "throughput": {
+    "num_requests": 256,
+    "input_len": 512,
+    "output_len": 128,
+    "elapsed_s": 10.508424570999978,
+    "requests_per_s": 24.361406247943325,
+    "output_tokens_per_s": 3118.2599997367456,
+    "total_tokens_per_s": 15591.299998683728
+  },
+  "latency": [
+    {
+      "batch_size": 1,
+      "ttft_s": 0.015715102999820374,
+      "e2e_s": 1.3261183450003955,
+      "tpot_ms": 10.318135763784056
+    },
+    {
+      "batch_size": 32,
+      "ttft_s": 0.06223192600009497,
+      "e2e_s": 1.8354505539996353,
+      "tpot_ms": 13.962351401571183
+    }
+  ]
+}

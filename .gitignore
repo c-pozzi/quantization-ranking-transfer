@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+venv/
+.venv/
+.venv*/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Model checkpoints and large files
+*.bin
+*.safetensors
+*.pt
+*.pth
+checkpoints/
+
+# HuggingFace cache
+.cache/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Results data (keep CSVs and JSONs, ignore large logs)
+results/**/*.log
+
+# EnCharge AI confidential — never commit absolute values or hardware specs
+# Only normalized ratios in results/encharge/
+.logits_*.pt
+logs/

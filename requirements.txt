@@ -1,0 +1,21 @@
+# Reference list only. The exact, working installs (three envs with pinned
+# versions: Track B .venv, Track A .venv-gpu and .venv-quant) are in scripts/setup_vm.sh.
+
+# Quantization and serving
+llmcompressor
+vllm
+transformers
+torch
+accelerate
+
+# Evaluation
+lm-eval
+
+# Analog simulation
+aihwkit
+
+# Analysis and plotting
+pandas
+matplotlib
+seaborn
+numpy

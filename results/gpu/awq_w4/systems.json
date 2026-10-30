@@ -1,0 +1,32 @@
+{
+  "name": "awq_w4",
+  "model": "checkpoints/Llama-3.2-1B-AWQ-W4A16",
+  "load_s": 50.49807696700009,
+  "weights_gib_vllm": null,
+  "checkpoint_gib_disk": 0.9567093774676323,
+  "gpu_mem_used_mib_after": 19568.0,
+  "gpu_memory_utilization": 0.85,
+  "throughput": {
+    "num_requests": 256,
+    "input_len": 512,
+    "output_len": 128,
+    "elapsed_s": 10.369868076999865,
+    "requests_per_s": 24.686910006869063,
+    "output_tokens_per_s": 3159.92448087924,
+    "total_tokens_per_s": 15799.6224043962
+  },
+  "latency": [
+    {
+      "batch_size": 1,
+      "ttft_s": 0.01089467199972205,
+      "e2e_s": 0.6231687059998876,
+      "tpot_ms": 4.821055385828076
+    },
+    {
+      "batch_size": 32,
+      "ttft_s": 0.06166439200023888,
+      "e2e_s": 1.0996886570001152,
+      "tpot_ms": 8.173419409447845
+    }
+  ]
+}

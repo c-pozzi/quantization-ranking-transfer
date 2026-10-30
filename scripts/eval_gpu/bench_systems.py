@@ -1,0 +1,136 @@
+"""
+Track A systems metrics for one checkpoint, served with vLLM (offline engine).
+
+  throughput   N requests at once, fixed input/output length (ignore_eos):
+               output tokens/s, total tokens/s, requests/s
+  latency      TTFT ~ latency of a 1-token generation; TPOT = (t_out - t_1) / (out_len - 1),
+               at batch size 1 and at a loaded batch size
+  memory       model weight memory reported by vLLM at load time, checkpoint
+               size on disk, and GPU memory in use after the runs (includes
+               the preallocated KV cache, so it mostly reflects
+               gpu_memory_utilization)
+
+Prompts are random token ids so every format sees identical work.
+"""
+import argparse
+import json
+import logging
+import os
+import re
+import subprocess
+import time
+from pathlib import Path
+
+# Keep the engine in-process so vLLM's "Model loading took X GiB" log line
+# is visible to the handler below.
+os.environ.setdefault("VLLM_ENABLE_V1_MULTIPROCESSING", "0")
+
+import numpy as np
+from vllm import LLM, SamplingParams
+from vllm.inputs import TokensPrompt
+
+
+class _LoadMemCapture(logging.Handler):
+    pattern = re.compile(r"Model loading took ([\d.]+) ?GiB")
+
+    def __init__(self):
+        super().__init__()
+        self.gib = None
+
+    def emit(self, record):
+        m = self.pattern.search(record.getMessage())
+        if m:
+            self.gib = float(m.group(1))
+
+
+def make_prompts(n, input_len, vocab_size, seed):
+    rng = np.random.default_rng(seed)
+    return [TokensPrompt(prompt_token_ids=rng.integers(100, vocab_size - 100, input_len).tolist())
+            for _ in range(n)]
+
+
+def timed_generate(llm, prompts, out_len):
+    params = SamplingParams(max_tokens=out_len, min_tokens=out_len, ignore_eos=True, temperature=0.0)
+    t0 = time.perf_counter()
+    outs = llm.generate(prompts, params, use_tqdm=False)
+    dt = time.perf_counter() - t0
+    n_out = sum(len(o.outputs[0].token_ids) for o in outs)
+    return dt, n_out
+
+
+def latency(llm, prompts, out_len, reps):
+    t1 = [timed_generate(llm, prompts, 1)[0] for _ in range(reps)]
+    tn = [timed_generate(llm, prompts, out_len)[0] for _ in range(reps)]
+    ttft, e2e = float(np.median(t1)), float(np.median(tn))
+    return {"batch_size": len(prompts), "ttft_s": ttft, "e2e_s": e2e,
+            "tpot_ms": 1e3 * (e2e - ttft) / (out_len - 1)}
+
+
+def gpu_mem_used_mib():
+    out = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+                         capture_output=True, text=True).stdout
+    return float(out.strip().splitlines()[0])
+
+
+def dir_size_gib(path):
+    p = Path(path)
+    if not p.exists():
+        return None
+    return sum(f.stat().st_size for f in p.rglob("*.safetensors")) / 2**30
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True, help="checkpoint dir or HF id")
+    ap.add_argument("--name", required=True, help="label, e.g. bf16 / rtn_int8 / awq_w4 / fp8_block")
+    ap.add_argument("--out_dir", default=str(Path(__file__).resolve().parents[2] / "results/gpu"))
+    ap.add_argument("--input_len", type=int, default=512)
+    ap.add_argument("--output_len", type=int, default=128)
+    ap.add_argument("--num_requests", type=int, default=256)
+    ap.add_argument("--loaded_batch", type=int, default=32)
+    ap.add_argument("--reps", type=int, default=5)
+    ap.add_argument("--gpu_memory_utilization", type=float, default=0.85)
+    ap.add_argument("--seed", type=int, default=0)
+    args = ap.parse_args()
+
+    cap = _LoadMemCapture()
+    logging.getLogger("vllm").addHandler(cap)
+
+    t0 = time.perf_counter()
+    llm = LLM(model=args.model, max_model_len=args.input_len + args.output_len + 64,
+              gpu_memory_utilization=args.gpu_memory_utilization, seed=args.seed)
+    load_s = time.perf_counter() - t0
+    vocab = llm.get_tokenizer().vocab_size
+
+    # warmup
+    timed_generate(llm, make_prompts(8, args.input_len, vocab, args.seed + 1), 16)
+
+    prompts = make_prompts(args.num_requests, args.input_len, vocab, args.seed)
+    dt, n_out = timed_generate(llm, prompts, args.output_len)
+    throughput = {
+        "num_requests": args.num_requests, "input_len": args.input_len, "output_len": args.output_len,
+        "elapsed_s": dt, "requests_per_s": args.num_requests / dt,
+        "output_tokens_per_s": n_out / dt,
+        "total_tokens_per_s": (n_out + args.num_requests * args.input_len) / dt,
+    }
+
+    lat = [latency(llm, prompts[:bs], args.output_len, args.reps) for bs in (1, args.loaded_batch)]
+
+    res = {
+        "name": args.name, "model": args.model,
+        "load_s": load_s,
+        "weights_gib_vllm": cap.gib,
+        "checkpoint_gib_disk": dir_size_gib(args.model),
+        "gpu_mem_used_mib_after": gpu_mem_used_mib(),
+        "gpu_memory_utilization": args.gpu_memory_utilization,
+        "throughput": throughput,
+        "latency": lat,
+    }
+    out = Path(args.out_dir) / args.name / "systems.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(res, indent=2))
+    print(json.dumps(res, indent=2))
+
+
+if __name__ == "__main__":
+    main()
