@@ -1,0 +1,109 @@
+track,checkpoint,setup,metric,value,std,n,unit,note,commit,source
+A,awq_w4,vllm_l4,weights_gib,0.98,,,GiB,from vLLM log,,results/gpu/awq_w4/systems.json
+A,awq_w4,vllm_l4,output_tok_per_s,3160,,,tok/s,"256 req, 512 in / 128 out",,results/gpu/awq_w4/systems.json
+A,awq_w4,vllm_l4,tpot_bs1_ms,4.821,,,ms,,,results/gpu/awq_w4/systems.json
+A,awq_w4,vllm_l4,tpot_bs32_ms,8.173,,,ms,,,results/gpu/awq_w4/systems.json
+A,awq_w4,vllm_l4,ttft_bs1_ms,10.89,,,ms,,,results/gpu/awq_w4/systems.json
+A,awq_w4,vllm_l4,gemm_kernel,,,,,MarlinLinearKernel (CompressedTensorsWNA16),,results/gpu/awq_w4/systems.json
+A,awq_w4,lm_eval,wikitext_word_ppl,15.19,,,ppl,,,results/gpu/awq_w4/lm_eval/checkpoints__Llama-3.2-1B-AWQ-W4A16/results_2026-10-30T14-03-57.332356.json
+A,awq_w4,lm_eval,arc_easy_acc,0.6296,0.009909,,acc,std = stderr,,results/gpu/awq_w4/lm_eval/checkpoints__Llama-3.2-1B-AWQ-W4A16/results_2026-10-30T14-03-57.332356.json
+A,bf16,vllm_l4,weights_gib,2.32,,,GiB,from vLLM log,,results/gpu/bf16/systems.json
+A,bf16,vllm_l4,output_tok_per_s,3118,,,tok/s,"256 req, 512 in / 128 out",,results/gpu/bf16/systems.json
+A,bf16,vllm_l4,tpot_bs1_ms,10.32,,,ms,,,results/gpu/bf16/systems.json
+A,bf16,vllm_l4,tpot_bs32_ms,13.96,,,ms,,,results/gpu/bf16/systems.json
+A,bf16,vllm_l4,ttft_bs1_ms,15.72,,,ms,,,results/gpu/bf16/systems.json
+A,bf16,vllm_l4,gemm_kernel,,,,,,,results/gpu/bf16/systems.json
+A,bf16,lm_eval,wikitext_word_ppl,12.89,,,ppl,,,results/gpu/bf16/lm_eval/checkpoints__Llama-3.2-1B/results_2026-10-30T13-46-18.810707.json
+A,bf16,lm_eval,arc_easy_acc,0.6646,0.009688,,acc,std = stderr,,results/gpu/bf16/lm_eval/checkpoints__Llama-3.2-1B/results_2026-10-30T13-46-18.810707.json
+A,fp8_block,vllm_l4,weights_gib,1.43,,,GiB,from vLLM log,,results/gpu/fp8_block/systems.json
+A,fp8_block,vllm_l4,output_tok_per_s,2985,,,tok/s,"256 req, 512 in / 128 out",,results/gpu/fp8_block/systems.json
+A,fp8_block,vllm_l4,tpot_bs1_ms,6.642,,,ms,,,results/gpu/fp8_block/systems.json
+A,fp8_block,vllm_l4,tpot_bs32_ms,9.912,,,ms,,,results/gpu/fp8_block/systems.json
+A,fp8_block,vllm_l4,ttft_bs1_ms,11.86,,,ms,,,results/gpu/fp8_block/systems.json
+A,fp8_block,vllm_l4,gemm_kernel,,,,,MarlinFP8ScaledMMLinearKernel (CompressedTensorsW8A8Fp8),,results/gpu/fp8_block/systems.json
+A,fp8_block,lm_eval,wikitext_word_ppl,12.97,,,ppl,,,results/gpu/fp8_block/lm_eval/checkpoints__Llama-3.2-1B-FP8-BLOCK/results_2026-10-30T14-07-58.311641.json
+A,fp8_block,lm_eval,arc_easy_acc,0.6641,0.009691,,acc,std = stderr,,results/gpu/fp8_block/lm_eval/checkpoints__Llama-3.2-1B-FP8-BLOCK/results_2026-10-30T14-07-58.311641.json
+A,rtn_int8,vllm_l4,weights_gib,1.41,,,GiB,from vLLM log,,results/gpu/rtn_int8/systems.json
+A,rtn_int8,vllm_l4,output_tok_per_s,3004,,,tok/s,"256 req, 512 in / 128 out",,results/gpu/rtn_int8/systems.json
+A,rtn_int8,vllm_l4,tpot_bs1_ms,6.617,,,ms,,,results/gpu/rtn_int8/systems.json
+A,rtn_int8,vllm_l4,tpot_bs32_ms,9.852,,,ms,,,results/gpu/rtn_int8/systems.json
+A,rtn_int8,vllm_l4,ttft_bs1_ms,11.64,,,ms,,,results/gpu/rtn_int8/systems.json
+A,rtn_int8,vllm_l4,gemm_kernel,,,,,MarlinLinearKernel (CompressedTensorsWNA16),,results/gpu/rtn_int8/systems.json
+A,rtn_int8,lm_eval,wikitext_word_ppl,12.91,,,ppl,,,results/gpu/rtn_int8/lm_eval/checkpoints__Llama-3.2-1B-W8A16-RTN/results_2026-10-30T13-50-18.063849.json
+A,rtn_int8,lm_eval,arc_easy_acc,0.665,0.009685,,acc,std = stderr,,results/gpu/rtn_int8/lm_eval/checkpoints__Llama-3.2-1B-W8A16-RTN/results_2026-10-30T13-50-18.063849.json
+A,rtn_w4,vllm_l4,weights_gib,0.98,,,GiB,from vLLM log,,results/gpu/rtn_w4/systems.json
+A,rtn_w4,vllm_l4,output_tok_per_s,3224,,,tok/s,"256 req, 512 in / 128 out",,results/gpu/rtn_w4/systems.json
+A,rtn_w4,vllm_l4,tpot_bs1_ms,4.784,,,ms,,,results/gpu/rtn_w4/systems.json
+A,rtn_w4,vllm_l4,tpot_bs32_ms,8.128,,,ms,,,results/gpu/rtn_w4/systems.json
+A,rtn_w4,vllm_l4,ttft_bs1_ms,11.04,,,ms,,,results/gpu/rtn_w4/systems.json
+A,rtn_w4,vllm_l4,gemm_kernel,,,,,MarlinLinearKernel (CompressedTensorsWNA16),,results/gpu/rtn_w4/systems.json
+A,rtn_w4,lm_eval,wikitext_word_ppl,16.22,,,ppl,,,results/gpu/rtn_w4/lm_eval/checkpoints__Llama-3.2-1B-W4A16-RTN/results_2026-10-30T14-16-03.128559.json
+A,rtn_w4,lm_eval,arc_easy_acc,0.6136,0.009991,,acc,std = stderr,,results/gpu/rtn_w4/lm_eval/checkpoints__Llama-3.2-1B-W4A16-RTN/results_2026-10-30T14-16-03.128559.json
+B,awq_w4,digital,wikitext_token_ppl,15.01,0,1,ppl,16384 tokens,,results/aihwkit/awq_w4/analog.json
+B,awq_w4,ideal,wikitext_token_ppl,15.01,0,1,ppl,16384 tokens,,results/aihwkit/awq_w4/analog.json
+B,awq_w4,pcm_1s,wikitext_token_ppl,21.35,0.03175,3,ppl,16384 tokens,,results/aihwkit/awq_w4/analog.json
+B,awq_w4,pcm_1d,wikitext_token_ppl,26.52,0.2702,3,ppl,16384 tokens,,results/aihwkit/awq_w4/analog.json
+B,awq_w4,pcm_1y,wikitext_token_ppl,46.7,2.273,3,ppl,16384 tokens,,results/aihwkit/awq_w4/analog.json
+B,awq_w4,cd_adc6,wikitext_token_ppl,26.07,0.2694,3,ppl,16384 tokens,,results/aihwkit/awq_w4/analog.json
+B,awq_w4,cd_adc8,wikitext_token_ppl,15.53,0.03701,3,ppl,16384 tokens,,results/aihwkit/awq_w4/analog.json
+B,awq_w4,cd_adc10,wikitext_token_ppl,15.14,0.01639,3,ppl,16384 tokens,,results/aihwkit/awq_w4/analog.json
+B,bf16,digital,wikitext_token_ppl,12.48,0,1,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
+B,bf16,ideal,wikitext_token_ppl,12.48,0,1,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
+B,bf16,pcm_1s,wikitext_token_ppl,21.98,0.1478,3,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
+B,bf16,pcm_1d,wikitext_token_ppl,47.02,2.404,3,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
+B,bf16,pcm_1y,wikitext_token_ppl,229.6,32.25,3,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
+B,bf16,cd_adc6,wikitext_token_ppl,33.76,0.5901,3,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
+B,bf16,cd_adc8,wikitext_token_ppl,13.6,0.02793,3,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
+B,bf16,cd_adc10,wikitext_token_ppl,12.59,0.01651,3,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
+B,fp8_block,digital,wikitext_token_ppl,12.56,0,1,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
+B,fp8_block,ideal,wikitext_token_ppl,12.56,0,1,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
+B,fp8_block,pcm_1s,wikitext_token_ppl,22.34,0.1325,3,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
+B,fp8_block,pcm_1d,wikitext_token_ppl,48.26,2.661,3,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
+B,fp8_block,pcm_1y,wikitext_token_ppl,241,33.69,3,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
+B,fp8_block,cd_adc6,wikitext_token_ppl,35.11,0.6704,3,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
+B,fp8_block,cd_adc8,wikitext_token_ppl,13.72,0.02587,3,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
+B,fp8_block,cd_adc10,wikitext_token_ppl,12.66,0.03222,3,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
+B,rtn_int8,digital,wikitext_token_ppl,12.5,0,1,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,ideal,wikitext_token_ppl,12.5,0,1,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,pcm_1s,wikitext_token_ppl,22.01,0.09639,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,pcm_1d,wikitext_token_ppl,47.29,2.341,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,pcm_1y,wikitext_token_ppl,229.2,28.64,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,cd_adc6,wikitext_token_ppl,33.81,0.4797,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,cd_adc8,wikitext_token_ppl,13.54,0.04982,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,cd_adc10,wikitext_token_ppl,12.61,0.02634,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
+B-validation,rtn_int8,layer_check,quant_out_rel_err_vs_fp,0.005557,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,rtn_int8,layer_check,storage_max_abs_err,2.235e-08,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,rtn_int8,layer_check,grid_mismatch_frac,0,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,rtn_int8,layer_check,ideal_out_rel_err,2.756e-07,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,rtn_int8,layer_check,range_used_median,1,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,rtn_int8,layer_check,range_used_p10,1,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,rtn_int8,layer_check,prog_noise_weight_rel_err,0.0953,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,rtn_int8,layer_check,prog_noise_level_flip_frac,0.8295,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,rtn_int8,layer_check,prog_noise_out_rel_err,0.05015,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,rtn_int8,layer_check,adc6_out_rel_err,0.1126,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,rtn_int8,layer_check,adc8_out_rel_err,0.03186,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,rtn_int8,layer_check,adc10_out_rel_err,0.01365,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,w4_g128,layer_check,quant_out_rel_err_vs_fp,0.06424,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,w4_g128,layer_check,storage_max_abs_err,2.484e-08,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,w4_g128,layer_check,grid_mismatch_frac,0,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,w4_g128,layer_check,ideal_out_rel_err,2.438e-07,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,w4_g128,layer_check,range_used_median,0.7143,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,w4_g128,layer_check,range_used_p10,0.5434,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,w4_g128,layer_check,prog_noise_weight_rel_err,0.09335,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,w4_g128,layer_check,prog_noise_level_flip_frac,0.04129,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,w4_g128,layer_check,prog_noise_out_rel_err,0.04915,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,w4_g128,layer_check,adc6_out_rel_err,0.111,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,w4_g128,layer_check,adc8_out_rel_err,0.02908,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,w4_g128,layer_check,adc10_out_rel_err,0.01287,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,fp8_block,layer_check,quant_out_rel_err_vs_fp,0.0137,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,fp8_block,layer_check,storage_max_abs_err,2.484e-08,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,fp8_block,layer_check,grid_mismatch_frac,0,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,fp8_block,layer_check,ideal_out_rel_err,2.772e-07,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,fp8_block,layer_check,range_used_median,0.7143,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,fp8_block,layer_check,range_used_p10,0.5434,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,fp8_block,layer_check,prog_noise_weight_rel_err,0.0954,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,fp8_block,layer_check,prog_noise_level_flip_frac,0.7408,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,fp8_block,layer_check,prog_noise_out_rel_err,0.05126,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,fp8_block,layer_check,adc6_out_rel_err,0.1134,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,fp8_block,layer_check,adc8_out_rel_err,0.03192,,6,,mean over layers,,results/aihwkit/mapping_validation.json
+B-validation,fp8_block,layer_check,adc10_out_rel_err,0.01377,,6,,mean over layers,,results/aihwkit/mapping_validation.json
