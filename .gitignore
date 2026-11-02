@@ -39,4 +39,5 @@ results/**/*.log
 # EnCharge AI confidential — never commit absolute values or hardware specs
 # Only normalized ratios in results/encharge/
 .logits_*.pt
-logs/
+/logs/
+CODE_VERSION

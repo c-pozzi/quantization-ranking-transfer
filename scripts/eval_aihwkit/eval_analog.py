@@ -18,6 +18,7 @@ so the programmed model fits on the GPU for evaluation.
 import argparse
 import gc
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -27,6 +28,9 @@ from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, Compre
 from aihwkit.nn.conversion import convert_to_analog
 
 from rpu_configs import charge_domain_config, ideal_config, pcm_config
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from provenance import provenance  # noqa: E402
 
 T_DRIFT = {"pcm_1s": 1.0, "pcm_1d": 86400.0, "pcm_1y": 3.15e7}
 ADC = {"cd_adc6": 6, "cd_adc8": 8, "cd_adc10": 10}
@@ -154,7 +158,8 @@ def main():
             torch.cuda.empty_cache()
         p = torch.tensor([r["ppl"] for r in runs])
         res["configs"][cfg_name] = {"ppl_mean": p.mean().item(),
-                                    "ppl_std": p.std().item() if len(p) > 1 else 0.0, "runs": runs}
+                                    "ppl_std": p.std().item() if len(p) > 1 else 0.0, "runs": runs,
+                                    "provenance": provenance()}
         out.write_text(json.dumps(res, indent=2))
 
 

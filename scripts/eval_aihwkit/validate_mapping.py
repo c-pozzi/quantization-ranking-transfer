@@ -28,6 +28,7 @@ once they exist.
 import argparse
 import json
 import resource
+import sys
 import time
 from pathlib import Path
 
@@ -37,6 +38,9 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from aihwkit.nn.conversion import convert_to_analog
 
 from rpu_configs import charge_domain_config, ideal_config, pcm_config
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from provenance import provenance  # noqa: E402
 
 TEXT = (
     "The tower is 324 metres tall, about the same height as an 81-storey building, "
@@ -237,6 +241,7 @@ def main():
 
     if args.timing:
         results.setdefault("timing", {})[args.timing] = timing(args.model_id, tok, args.n_tokens, args.timing)
+        results["timing"][args.timing]["provenance"] = provenance()
         if args.timing == "ideal" and (Path(__file__).parent / ".logits_digital.pt").exists():
             fp = torch.load(Path(__file__).parent / ".logits_digital.pt")
             ideal = torch.load(Path(__file__).parent / ".logits_ideal.pt")
@@ -251,6 +256,7 @@ def main():
     weights = {n: mods[n].weight.detach().clone() for n in LAYERS}
     del model, mods
 
+    results["layers_provenance"] = provenance()
     results["layers"] = {}
     for n in LAYERS:
         t0 = time.perf_counter()

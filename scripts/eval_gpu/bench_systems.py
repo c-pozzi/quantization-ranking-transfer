@@ -18,6 +18,7 @@ import logging
 import os
 import re
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -28,6 +29,9 @@ os.environ.setdefault("VLLM_ENABLE_V1_MULTIPROCESSING", "0")
 import numpy as np
 from vllm import LLM, SamplingParams
 from vllm.inputs import TokensPrompt
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from provenance import provenance  # noqa: E402
 
 
 class _LoadMemCapture(logging.Handler):
@@ -119,10 +123,13 @@ def main():
     res = {
         "name": args.name, "model": args.model,
         "load_s": load_s,
+        # often null: vLLM reconfigures logging after the handler is attached;
+        # analysis/collect_results.py falls back to logs/systems_<name>.log
         "weights_gib_vllm": cap.gib,
         "checkpoint_gib_disk": dir_size_gib(args.model),
         "gpu_mem_used_mib_after": gpu_mem_used_mib(),
         "gpu_memory_utilization": args.gpu_memory_utilization,
+        "provenance": provenance(),
         "throughput": throughput,
         "latency": lat,
     }

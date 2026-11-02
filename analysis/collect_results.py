@@ -1,0 +1,147 @@
+"""
+Collect every result JSON into one long-format table: results/summary.csv
+(one row per track x checkpoint x setup x metric) and print the main tables.
+
+  Track A      results/gpu/<ckpt>/systems.json, results/gpu/<ckpt>/lm_eval/**/results_*.json
+               weight memory and GEMM kernel parsed from logs/systems_<ckpt>.log
+               (or results/logs/systems_<ckpt>.log.gz)
+  Track B      results/aihwkit/<ckpt>/analog.json
+  Validation   results/aihwkit/mapping_validation.json (mean over layers)
+
+Run from anywhere: python analysis/collect_results.py
+"""
+import csv
+import glob
+import gzip
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RES = ROOT / "results"
+ORDER = ["bf16", "rtn_int8", "awq_w4", "fp8_block", "rtn_w4"]
+FIELDS = ["track", "checkpoint", "setup", "metric", "value", "std", "n", "unit", "note", "commit", "source"]
+
+
+def rel(p):
+    return str(Path(p).relative_to(ROOT))
+
+
+def commit_of(prov):
+    code = (prov or {}).get("code") or {}
+    c = code.get("commit")
+    return (c[:7] + ("+dirty" if code.get("dirty") else "")) if c else ""
+
+
+def read_log(name):
+    for p in (ROOT / "logs" / f"{name}.log", RES / "logs" / f"{name}.log.gz"):
+        if p.exists():
+            return (gzip.open(p, "rt") if p.suffix == ".gz" else open(p)).read()
+    return ""
+
+
+def track_a(rows):
+    for sys_json in sorted(RES.glob("gpu/*/systems.json")):
+        ck = sys_json.parent.name
+        s = json.loads(sys_json.read_text())
+        commit = commit_of(s.get("provenance"))
+        log = read_log(f"systems_{ck}")
+        m = re.search(r"Model loading took ([\d.]+) ?GiB", log)
+        weights = s.get("weights_gib_vllm") or (float(m.group(1)) if m else None)
+        ks = re.findall(r"(?:Using|Selected) (\w+Kernel) for (CompressedTensors\w+)", log)
+        kernel = f"{ks[0][0]} ({ks[0][1]})" if ks else ""
+        t, (l1, lb) = s["throughput"], s["latency"]
+        add = lambda metric, value, unit, note="": rows.append(dict(
+            track="A", checkpoint=ck, setup="vllm_l4", metric=metric, value=value, unit=unit,
+            note=note, commit=commit, source=rel(sys_json)))
+        add("weights_gib", weights, "GiB", "from vLLM log" if m and not s.get("weights_gib_vllm") else "")
+        add("output_tok_per_s", t["output_tokens_per_s"], "tok/s",
+            f"{t['num_requests']} req, {t['input_len']} in / {t['output_len']} out")
+        add("tpot_bs1_ms", l1["tpot_ms"], "ms")
+        add(f"tpot_bs{lb['batch_size']}_ms", lb["tpot_ms"], "ms")
+        add("ttft_bs1_ms", 1e3 * l1["ttft_s"], "ms")
+        add("gemm_kernel", "", "", kernel)
+
+        files = sorted(glob.glob(str(sys_json.parent / "lm_eval/**/results_*.json"), recursive=True))
+        if files:
+            r = json.loads(Path(files[-1]).read_text())["results"]
+            rows.append(dict(track="A", checkpoint=ck, setup="lm_eval", metric="wikitext_word_ppl",
+                             value=r["wikitext"]["word_perplexity,none"], unit="ppl", source=rel(files[-1])))
+            rows.append(dict(track="A", checkpoint=ck, setup="lm_eval", metric="arc_easy_acc",
+                             value=r["arc_easy"]["acc,none"], std=r["arc_easy"]["acc_stderr,none"],
+                             unit="acc", note="std = stderr", source=rel(files[-1])))
+
+
+def track_b(rows):
+    for f in sorted(RES.glob("aihwkit/*/analog.json")):
+        d = json.loads(f.read_text())
+        for setup, c in d["configs"].items():
+            rows.append(dict(track="B", checkpoint=f.parent.name, setup=setup, metric="wikitext_token_ppl",
+                             value=c["ppl_mean"], std=c["ppl_std"], n=len(c["runs"]), unit="ppl",
+                             note=f"{d['n_tokens']} tokens", commit=commit_of(c.get("provenance")),
+                             source=rel(f)))
+
+
+def validation(rows):
+    f = RES / "aihwkit/mapping_validation.json"
+    if not f.exists():
+        return
+    d = json.loads(f.read_text())
+    layers = d["layers"]
+    fmts = next(iter(layers.values())).keys()
+    for fmt in fmts:
+        for metric in next(iter(layers.values()))[fmt]:
+            vals = [layers[l][fmt][metric] for l in layers]
+            rows.append(dict(track="B-validation", checkpoint=fmt, setup="layer_check", metric=metric,
+                             value=sum(vals) / len(vals), n=len(vals), note="mean over layers",
+                             commit=commit_of(d.get("layers_provenance")), source=rel(f)))
+
+
+def fmt_num(v):
+    return "" if v in (None, "") else (f"{v:.4g}" if isinstance(v, float) else str(v))
+
+
+def print_tables(rows):
+    cks = lambda track: sorted({r["checkpoint"] for r in rows if r["track"] == track},
+                               key=lambda c: ORDER.index(c) if c in ORDER else 99)
+    get = lambda track, ck, setup, metric: next((r for r in rows if (r["track"], r["checkpoint"], r["setup"],
+                                                 r["metric"]) == (track, ck, setup, metric)), None)
+
+    cols = [("lm_eval", "wikitext_word_ppl", "wiki ppl"), ("lm_eval", "arc_easy_acc", "arc acc"),
+            ("vllm_l4", "weights_gib", "W GiB"), ("vllm_l4", "tpot_bs1_ms", "TPOT1"),
+            ("vllm_l4", "tpot_bs32_ms", "TPOT32"), ("vllm_l4", "ttft_bs1_ms", "TTFT1"),
+            ("vllm_l4", "output_tok_per_s", "tok/s")]
+    print("Track A (GPU)\n" + f"{'':11s}" + "".join(f"{c[2]:>10s}" for c in cols))
+    for ck in cks("A"):
+        cells = [get("A", ck, s, m) for s, m, _ in cols]
+        print(f"{ck:11s}" + "".join(f"{fmt_num(c['value']) if c else '':>10s}" for c in cells))
+
+    setups = ["digital", "ideal", "pcm_1s", "pcm_1d", "pcm_1y", "cd_adc10", "cd_adc8", "cd_adc6"]
+    print("\nTrack B (AIHWKit) WikiText-2 token perplexity, mean ± std over seeds\n"
+          + f"{'':11s}" + "".join(f"{s:>15s}" for s in setups))
+    for ck in cks("B"):
+        line = f"{ck:11s}"
+        for s in setups:
+            r = get("B", ck, s, "wikitext_token_ppl")
+            cell = "{:.2f} ± {:.2f}".format(r["value"], r["std"]) if r else ""
+            line += f"{cell:>15s}"
+        print(line)
+
+
+def main():
+    rows = []
+    track_a(rows)
+    track_b(rows)
+    validation(rows)
+    out = RES / "summary.csv"
+    with open(out, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS)
+        w.writeheader()
+        for r in rows:
+            w.writerow({k: fmt_num(r.get(k)) if k in ("value", "std") else r.get(k, "") for k in FIELDS})
+    print_tables(rows)
+    print(f"\n{len(rows)} rows -> {rel(out)}")
+
+
+if __name__ == "__main__":
+    main()
