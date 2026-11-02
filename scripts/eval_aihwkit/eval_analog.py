@@ -36,11 +36,29 @@ PROGRAM_ONLY_BUFFERS = ("reference_combined_weights", "programmed_weights",
                         "drift_noise_parameters", "drift_readout_tensor")
 
 
+QUANT_PARAM_SUFFIXES = ("weight_scale", "weight_shape", "weight_zero_point", "weight_g_idx",
+                        "input_scale", "input_zero_point")
+
+
 def load_model(path):
-    kwargs = {"dtype": torch.float32}
-    if getattr(AutoConfig.from_pretrained(path), "quantization_config", None):
-        kwargs["quantization_config"] = CompressedTensorsConfig(dequantize=True)
-    return AutoModelForCausalLM.from_pretrained(path, **kwargs).eval()
+    """Plain fp32 HF model. Quantized checkpoints are dequantized, then their
+    weights are copied into a fresh model: the compressed-tensors model keeps
+    its weights on CPU and ignores .to(device)."""
+    cfg = AutoConfig.from_pretrained(path)
+    if not getattr(cfg, "quantization_config", None):
+        return AutoModelForCausalLM.from_pretrained(path, dtype=torch.float32).eval()
+    q = AutoModelForCausalLM.from_pretrained(
+        path, dtype=torch.float32, quantization_config=CompressedTensorsConfig(dequantize=True))
+    state = {k: v.detach().to("cpu", torch.float32).clone() for k, v in q.state_dict().items()
+             if not k.endswith(QUANT_PARAM_SUFFIXES)}
+    del q
+    del cfg.quantization_config
+    model = AutoModelForCausalLM.from_config(cfg, dtype=torch.float32)
+    missing, unexpected = model.load_state_dict(state, strict=False)
+    missing = [k for k in missing if k != "lm_head.weight"]  # tied to embed_tokens
+    assert not missing and not unexpected, (missing, unexpected)
+    model.tie_weights()
+    return model.eval()
 
 
 def windows(tok, n, seq_len):
