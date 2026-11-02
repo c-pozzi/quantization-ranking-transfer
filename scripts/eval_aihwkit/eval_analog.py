@@ -63,17 +63,24 @@ def perplexity(model, ids, device, batch):
     return float(torch.exp(torch.tensor(nll / count)))
 
 
-def program_tilewise(model, t_inference):
+def program_tilewise(model, t_inference, gc_every=200):
     """drift_analog_weights(t), one tile at a time, freeing programming buffers."""
-    for tile in model.analog_tiles():
+    tiles = list(model.analog_tiles())
+    t0 = time.perf_counter()
+    for i, tile in enumerate(tiles, 1):
         tile.drift_weights(t_inference)
         for name in PROGRAM_ONLY_BUFFERS:
             if hasattr(tile, name):
                 setattr(tile, name, None)
-        gc.collect()
+        if i % gc_every == 0 or i == len(tiles):
+            gc.collect()
+            torch.cuda.empty_cache()
+            print(f"  programmed {i}/{len(tiles)} tiles  {time.perf_counter() - t0:.0f}s", flush=True)
 
 
-def build(path, cfg_name, seed):
+def build(path, cfg_name, seed, device):
+    """Convert on CPU, then move to `device` before programming: the unprogrammed
+    analog model fits on the L4, and programming on the GPU is much faster."""
     model = load_model(path)
     if cfg_name == "digital":
         return model
@@ -84,6 +91,7 @@ def build(path, cfg_name, seed):
     else:
         cfg = charge_domain_config(adc_bits=ADC[cfg_name])
     model = convert_to_analog(model, cfg, exclude_modules=["lm_head"], inplace=True).eval()
+    model.to(device)
     if cfg_name in NOISY:
         torch.manual_seed(seed)
         program_tilewise(model, T_DRIFT.get(cfg_name, 0.0))
@@ -115,7 +123,7 @@ def main():
         runs = []
         for seed in range(args.seeds if cfg_name in NOISY else 1):
             t0 = time.perf_counter()
-            model = build(args.model, cfg_name, seed)
+            model = build(args.model, cfg_name, seed, args.device)
             t_build = time.perf_counter() - t0
             model.to(args.device)
             t0 = time.perf_counter()
