@@ -2,7 +2,7 @@
 
 Running record of what the results mean. Numbers come from
 `results/summary.csv` (regenerate with `python analysis/collect_results.py`);
-status and to-dos live in `pendings.md`.
+status and to-dos are tracked separately.
 
 Model: Llama-3.2-1B. Formats: RTN INT8 (per-channel, W8A16), AWQ W4 (group 128,
 W4A16), FP8 block (128×128 weight blocks, dynamic per-group FP8 activations),

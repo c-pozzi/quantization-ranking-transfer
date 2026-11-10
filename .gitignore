@@ -41,3 +41,8 @@ results/**/*.log
 .logits_*.pt
 /logs/
 CODE_VERSION
+
+# Private working notes and course documents (kept locally, not published)
+pendings.md
+*.docx
+SLLM-Project-Proposal*
