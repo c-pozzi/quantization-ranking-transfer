@@ -71,6 +71,14 @@ B,rtn_int8,pcm_1y,wikitext_token_ppl,229.2,28.64,3,ppl,16384 tokens,,results/aih
 B,rtn_int8,cd_adc6,wikitext_token_ppl,33.81,0.4797,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
 B,rtn_int8,cd_adc8,wikitext_token_ppl,13.54,0.04982,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
 B,rtn_int8,cd_adc10,wikitext_token_ppl,12.61,0.02634,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
+B,rtn_w4,digital,wikitext_token_ppl,16.24,0,1,ppl,16384 tokens,6767148,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,ideal,wikitext_token_ppl,16.24,0,1,ppl,16384 tokens,6767148,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,pcm_1s,wikitext_token_ppl,37.65,1.786,3,ppl,16384 tokens,74ce75a,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,pcm_1d,wikitext_token_ppl,92.84,5.35,3,ppl,16384 tokens,74ce75a,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,pcm_1y,wikitext_token_ppl,434.8,34.87,3,ppl,16384 tokens,74ce75a,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,cd_adc6,wikitext_token_ppl,56.16,0.4949,3,ppl,16384 tokens,74ce75a,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,cd_adc8,wikitext_token_ppl,17.37,0.0405,3,ppl,16384 tokens,74ce75a,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,cd_adc10,wikitext_token_ppl,16.41,0.0471,3,ppl,16384 tokens,74ce75a,results/aihwkit/rtn_w4/analog.json
 B-conductance,awq_w4,g_rel,mean,0.2346,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json
 B-conductance,awq_w4,g_rel,rms,0.3036,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json
 B-conductance,awq_w4,g_rel,frac_zero,0.1623,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json
