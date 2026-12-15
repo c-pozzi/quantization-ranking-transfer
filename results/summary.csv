@@ -5,6 +5,10 @@ A,awq_w4,vllm_l4,tpot_bs1_ms,4.821,,,ms,,,results/gpu/awq_w4/systems.json
 A,awq_w4,vllm_l4,tpot_bs32_ms,8.173,,,ms,,,results/gpu/awq_w4/systems.json
 A,awq_w4,vllm_l4,ttft_bs1_ms,10.89,,,ms,,,results/gpu/awq_w4/systems.json
 A,awq_w4,vllm_l4,gemm_kernel,,,,,MarlinLinearKernel (CompressedTensorsWNA16),,results/gpu/awq_w4/systems.json
+A,awq_w4,vllm_l4_repeats,output_tok_per_s,3144,18.02,15,tok/s,3 launches; std over all repeats,4417098,results/gpu/awq_w4/systems_r*.json
+A,awq_w4,vllm_l4_repeats,tpot_bs1_ms,4.826,0.008183,15,ms,3 launches; std over all repeats; each e2e rep minus that launch's median TTFT,4417098,results/gpu/awq_w4/systems_r*.json
+A,awq_w4,vllm_l4_repeats,tpot_bs32_ms,8.239,0.0128,15,ms,3 launches; std over all repeats; each e2e rep minus that launch's median TTFT,4417098,results/gpu/awq_w4/systems_r*.json
+A,awq_w4,vllm_l4_repeats,ttft_bs1_ms,24.1,0.6223,15,ms,3 launches; std over all repeats,4417098,results/gpu/awq_w4/systems_r*.json
 A,awq_w4,lm_eval,wikitext_word_ppl,15.19,,,ppl,,,results/gpu/awq_w4/lm_eval/checkpoints__Llama-3.2-1B-AWQ-W4A16/results_2026-10-30T14-03-57.332356.json
 A,awq_w4,lm_eval,arc_easy_acc,0.6296,0.009909,,acc,std = stderr,,results/gpu/awq_w4/lm_eval/checkpoints__Llama-3.2-1B-AWQ-W4A16/results_2026-10-30T14-03-57.332356.json
 A,bf16,vllm_l4,weights_gib,2.32,,,GiB,from vLLM log,,results/gpu/bf16/systems.json
@@ -13,6 +17,10 @@ A,bf16,vllm_l4,tpot_bs1_ms,10.32,,,ms,,,results/gpu/bf16/systems.json
 A,bf16,vllm_l4,tpot_bs32_ms,13.96,,,ms,,,results/gpu/bf16/systems.json
 A,bf16,vllm_l4,ttft_bs1_ms,15.72,,,ms,,,results/gpu/bf16/systems.json
 A,bf16,vllm_l4,gemm_kernel,,,,,,,results/gpu/bf16/systems.json
+A,bf16,vllm_l4_repeats,output_tok_per_s,2937,31.9,15,tok/s,3 launches; std over all repeats,4417098,results/gpu/bf16/systems_r*.json
+A,bf16,vllm_l4_repeats,tpot_bs1_ms,10.36,0.02098,15,ms,3 launches; std over all repeats; each e2e rep minus that launch's median TTFT,4417098,results/gpu/bf16/systems_r*.json
+A,bf16,vllm_l4_repeats,tpot_bs32_ms,14.17,0.06427,15,ms,3 launches; std over all repeats; each e2e rep minus that launch's median TTFT,4417098,results/gpu/bf16/systems_r*.json
+A,bf16,vllm_l4_repeats,ttft_bs1_ms,27.26,1.951,15,ms,3 launches; std over all repeats,4417098,results/gpu/bf16/systems_r*.json
 A,bf16,lm_eval,wikitext_word_ppl,12.89,,,ppl,,,results/gpu/bf16/lm_eval/checkpoints__Llama-3.2-1B/results_2026-10-30T13-46-18.810707.json
 A,bf16,lm_eval,arc_easy_acc,0.6646,0.009688,,acc,std = stderr,,results/gpu/bf16/lm_eval/checkpoints__Llama-3.2-1B/results_2026-10-30T13-46-18.810707.json
 A,fp8_block,vllm_l4,weights_gib,1.43,,,GiB,from vLLM log,,results/gpu/fp8_block/systems.json
@@ -21,6 +29,10 @@ A,fp8_block,vllm_l4,tpot_bs1_ms,6.642,,,ms,,,results/gpu/fp8_block/systems.json
 A,fp8_block,vllm_l4,tpot_bs32_ms,9.912,,,ms,,,results/gpu/fp8_block/systems.json
 A,fp8_block,vllm_l4,ttft_bs1_ms,11.86,,,ms,,,results/gpu/fp8_block/systems.json
 A,fp8_block,vllm_l4,gemm_kernel,,,,,MarlinFP8ScaledMMLinearKernel (CompressedTensorsW8A8Fp8),,results/gpu/fp8_block/systems.json
+A,fp8_block,vllm_l4_repeats,output_tok_per_s,2935,14.22,15,tok/s,3 launches; std over all repeats,4417098,results/gpu/fp8_block/systems_r*.json
+A,fp8_block,vllm_l4_repeats,tpot_bs1_ms,6.689,0.006245,15,ms,3 launches; std over all repeats; each e2e rep minus that launch's median TTFT,4417098,results/gpu/fp8_block/systems_r*.json
+A,fp8_block,vllm_l4_repeats,tpot_bs32_ms,10.03,0.0121,15,ms,3 launches; std over all repeats; each e2e rep minus that launch's median TTFT,4417098,results/gpu/fp8_block/systems_r*.json
+A,fp8_block,vllm_l4_repeats,ttft_bs1_ms,27.79,0.5843,15,ms,3 launches; std over all repeats,4417098,results/gpu/fp8_block/systems_r*.json
 A,fp8_block,lm_eval,wikitext_word_ppl,12.97,,,ppl,,,results/gpu/fp8_block/lm_eval/checkpoints__Llama-3.2-1B-FP8-BLOCK/results_2026-10-30T14-07-58.311641.json
 A,fp8_block,lm_eval,arc_easy_acc,0.6641,0.009691,,acc,std = stderr,,results/gpu/fp8_block/lm_eval/checkpoints__Llama-3.2-1B-FP8-BLOCK/results_2026-10-30T14-07-58.311641.json
 A,rtn_int8,vllm_l4,weights_gib,1.41,,,GiB,from vLLM log,,results/gpu/rtn_int8/systems.json
@@ -29,6 +41,10 @@ A,rtn_int8,vllm_l4,tpot_bs1_ms,6.617,,,ms,,,results/gpu/rtn_int8/systems.json
 A,rtn_int8,vllm_l4,tpot_bs32_ms,9.852,,,ms,,,results/gpu/rtn_int8/systems.json
 A,rtn_int8,vllm_l4,ttft_bs1_ms,11.64,,,ms,,,results/gpu/rtn_int8/systems.json
 A,rtn_int8,vllm_l4,gemm_kernel,,,,,MarlinLinearKernel (CompressedTensorsWNA16),,results/gpu/rtn_int8/systems.json
+A,rtn_int8,vllm_l4_repeats,output_tok_per_s,2948,14.34,15,tok/s,3 launches; std over all repeats,4417098,results/gpu/rtn_int8/systems_r*.json
+A,rtn_int8,vllm_l4_repeats,tpot_bs1_ms,6.659,0.006549,15,ms,3 launches; std over all repeats; each e2e rep minus that launch's median TTFT,4417098,results/gpu/rtn_int8/systems_r*.json
+A,rtn_int8,vllm_l4_repeats,tpot_bs32_ms,9.99,0.02605,15,ms,3 launches; std over all repeats; each e2e rep minus that launch's median TTFT,4417098,results/gpu/rtn_int8/systems_r*.json
+A,rtn_int8,vllm_l4_repeats,ttft_bs1_ms,27.65,0.4952,15,ms,3 launches; std over all repeats,4417098,results/gpu/rtn_int8/systems_r*.json
 A,rtn_int8,lm_eval,wikitext_word_ppl,12.91,,,ppl,,,results/gpu/rtn_int8/lm_eval/checkpoints__Llama-3.2-1B-W8A16-RTN/results_2026-10-30T13-50-18.063849.json
 A,rtn_int8,lm_eval,arc_easy_acc,0.665,0.009685,,acc,std = stderr,,results/gpu/rtn_int8/lm_eval/checkpoints__Llama-3.2-1B-W8A16-RTN/results_2026-10-30T13-50-18.063849.json
 A,rtn_w4,vllm_l4,weights_gib,0.98,,,GiB,from vLLM log,,results/gpu/rtn_w4/systems.json
@@ -37,6 +53,10 @@ A,rtn_w4,vllm_l4,tpot_bs1_ms,4.784,,,ms,,,results/gpu/rtn_w4/systems.json
 A,rtn_w4,vllm_l4,tpot_bs32_ms,8.128,,,ms,,,results/gpu/rtn_w4/systems.json
 A,rtn_w4,vllm_l4,ttft_bs1_ms,11.04,,,ms,,,results/gpu/rtn_w4/systems.json
 A,rtn_w4,vllm_l4,gemm_kernel,,,,,MarlinLinearKernel (CompressedTensorsWNA16),,results/gpu/rtn_w4/systems.json
+A,rtn_w4,vllm_l4_repeats,output_tok_per_s,3143,17.43,15,tok/s,3 launches; std over all repeats,4417098,results/gpu/rtn_w4/systems_r*.json
+A,rtn_w4,vllm_l4_repeats,tpot_bs1_ms,4.848,0.005284,15,ms,3 launches; std over all repeats; each e2e rep minus that launch's median TTFT,4417098,results/gpu/rtn_w4/systems_r*.json
+A,rtn_w4,vllm_l4_repeats,tpot_bs32_ms,8.271,0.01886,15,ms,3 launches; std over all repeats; each e2e rep minus that launch's median TTFT,4417098,results/gpu/rtn_w4/systems_r*.json
+A,rtn_w4,vllm_l4_repeats,ttft_bs1_ms,24.4,0.6458,15,ms,3 launches; std over all repeats,4417098,results/gpu/rtn_w4/systems_r*.json
 A,rtn_w4,lm_eval,wikitext_word_ppl,16.22,,,ppl,,,results/gpu/rtn_w4/lm_eval/checkpoints__Llama-3.2-1B-W4A16-RTN/results_2026-10-30T14-16-03.128559.json
 A,rtn_w4,lm_eval,arc_easy_acc,0.6136,0.009991,,acc,std = stderr,,results/gpu/rtn_w4/lm_eval/checkpoints__Llama-3.2-1B-W4A16-RTN/results_2026-10-30T14-16-03.128559.json
 B,awq_w4,digital,wikitext_token_ppl,15.01,0,1,ppl,16384 tokens,,results/aihwkit/awq_w4/analog.json
@@ -125,6 +145,10 @@ B,rtn_w4,cd_adc6_w0.2,wikitext_token_ppl,57.28,1.166,2,ppl,16384 tokens,dbb4ce9,
 B,rtn_w4,cd_adc5_w0.2,wikitext_token_ppl,1125,37.12,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_w4/analog.json
 B,rtn_w4,cd_adc8_w0.5,wikitext_token_ppl,17.51,0.05745,2,ppl,16384 tokens,4417098,results/aihwkit/rtn_w4/analog.json
 B,rtn_w4,cd_adc7_w0.5,wikitext_token_ppl,19.4,0.1079,2,ppl,16384 tokens,4417098,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,cd_adc6_w0.5,wikitext_token_ppl,56.63,5.766,2,ppl,16384 tokens,4417098,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,cd_adc5_w0.5,wikitext_token_ppl,1198,31.19,2,ppl,16384 tokens,4417098,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,cd_adc7_w0.1,wikitext_token_ppl,18.82,0.002607,2,ppl,16384 tokens,4417098,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,cd_adc7_w0.02,wikitext_token_ppl,18.67,0.1529,2,ppl,16384 tokens,4417098,results/aihwkit/rtn_w4/analog.json
 B-conductance,awq_w4,g_rel,mean,0.2346,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json
 B-conductance,awq_w4,g_rel,rms,0.3036,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json
 B-conductance,awq_w4,g_rel,frac_zero,0.1623,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json

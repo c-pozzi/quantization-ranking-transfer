@@ -40,10 +40,11 @@ robustness is not the bit width but how the format treats activations.
 unintentionally, the best defense against analog noise, and not for the reason
 one would expect.
 
-**Still to confirm:** step 3 rests on the depth analysis; the one-block-at-a-
-time sensitivity test (running) is the direct check that block 1 drives the
-damage. Step 4's boundary comes from the silicon-grounded charge-domain sweep:
-between 6 and 7 effective bits, with published chips at about 6.5.
+**Evidence status:** step 3 is confirmed by the one-block-at-a-time test:
+making only block 1 analog raises BF16 perplexity 1.70× and RTN W4 2.06×, but
+AWQ W4 only 1.05×; every other block costs 1.01–1.06× for every format. Step
+4's boundary comes from the silicon-grounded charge-domain sweep: between 6 and
+7 effective bits, with published chips at about 6.5.
 
 ## Headline findings (as of 2026-12-15)
 
@@ -58,9 +59,11 @@ between 6 and 7 effective bits, with published chips at about 6.5.
 4. **It is not the per-layer error either.** Weight-domain error, conductance
    use and activation-weighted per-layer output error are the same for every
    format within ~5% (RTN W4 is even the lowest).
-5. **The first blocks decide.** Hidden-state divergence jumps in block 1 (where
-   massive activations form) and stays flat after; AWQ W4 is lower from that
-   point on, RTN W4 matches BF16 early and diverges fastest in the last blocks.
+5. **One block decides.** Hidden-state divergence jumps in block 1 (where
+   massive activations form) and stays flat after. With only one block analog,
+   block 1 alone costs BF16 1.70× and RTN W4 2.06× perplexity but AWQ W4 only
+   1.05×; every other block costs 1.01–1.06× for every format. AWQ's whole
+   advantage sits in that block.
 6. **Under the charge-domain proxy, the ADC decides.** At 8 and 10 ADC bits the
    GPU ranking holds; at 6 bits it flips in favor of AWQ W4 (RTN W4 worst).
    With silicon-grounded noise the boundary is between 6 and 7 effective bits,
@@ -83,8 +86,9 @@ Source: `results/gpu/<ckpt>/`, commit `3ec49ca`.
 - **Decode is memory-bound at batch 1**: halving weight bytes (BF16 → INT8)
   cuts TPOT 36%; quartering them (W4) cuts it 53%.
 - **At 256 concurrent requests the GPU is compute-bound**: weight-only formats
-  must dequantize before the multiply, so INT8 and FP8 lose 3–4% throughput vs
-  BF16; W4 roughly breaks even.
+  must dequantize before the multiply. With repeats, INT8 and FP8 are level
+  with BF16 and W4 is ~7% faster (single runs had suggested INT8/FP8 3–4%
+  slower; that gap is within run-to-run variation).
 - **AWQ works**: vs plain RTN W4 it recovers ~30% of the perplexity gap
   (16.22 → 15.19) and +1.6 ARC-Easy points. The remaining 4-bit loss is
   intrinsic to a 1B model.
@@ -93,8 +97,22 @@ Caveats:
 - FP8 block ran through `MarlinFP8ScaledMMLinearKernel` (weight-only):
   block-scaled FP8 GEMMs need Hopper, so activations were not quantized on the
   L4. The FP8 row measures FP8 weights, not W8A8 compute.
-- Single run per format for systems metrics; repeats (3 launches × 5 runs)
-  are being rerun.
+- Repeats (prefix caching off, 3 launches × 5 runs, mean ± std; source
+  `results/gpu/<ckpt>/systems_r*.json`, commit `4417098`):
+
+  | | Output tok/s (256 req) | TPOT bs1 ms | TPOT bs32 ms | TTFT bs1 ms (true prefill) |
+  |---|---|---|---|---|
+  | BF16 | 2937 ± 32 | 10.36 ± 0.02 | 14.17 ± 0.06 | 27.3 ± 2.0 |
+  | RTN INT8 | 2948 ± 14 | 6.66 ± 0.01 | 9.99 ± 0.03 | 27.7 ± 0.5 |
+  | AWQ W4 | 3144 ± 18 | 4.83 ± 0.01 | 8.24 ± 0.01 | 24.1 ± 0.6 |
+  | FP8 block | 2935 ± 14 | 6.69 ± 0.01 | 10.03 ± 0.01 | 27.8 ± 0.6 |
+  | RTN W4 | 3143 ± 17 | 4.85 ± 0.01 | 8.27 ± 0.02 | 24.4 ± 0.7 |
+
+  TPOT matches the single runs. Throughput with the cache off is ~6% below the
+  single runs for BF16; within this setting INT8 and FP8 are level with BF16
+  (not 3–4% slower, as the single runs suggested), and W4 is ~7% faster. True
+  TTFT is 24–28 ms (the cached values in the table above were 11–16 ms); W4
+  is ~12% faster.
 - **TTFT in this table is not a true prefill time.** vLLM 0.31 enables prefix
   caching by default, and the latency runs reused prompts already seen in the
   throughput run, so TTFT was measured with a cached 512-token prefix. Throughput
@@ -229,12 +247,28 @@ Each test removes one explanation; sources are `results/aihwkit/<ckpt>/`.
    activations), so from there the residual is dominated by a few huge
    dimensions and the relative error is "set" in block 1. AWQ cuts that early
    error and keeps the advantage; RTN W4 matches BF16 early and diverges
-   fastest in the last blocks (rounding and device noise compounding). The
-   link to massive activations is an interpretation of these numbers; the
-   one-block-at-a-time test (`--mode blocks`, running) checks it directly.
-5. **Which error source?** Ablations in `eval_analog.py` (`pcm_prog`,
+   fastest in the last blocks (rounding and device noise compounding).
+5. **Which block? Block 1, and only block 1.** `depth_analysis.py --mode
+   blocks` (`depth.json`): one decoder block analog at a time (all 7 of its
+   linears, PCM 1 day), the rest digital, 1 seed. Perplexity relative to each
+   format's digital perplexity:
+
+   | | block 0 | **block 1** | blocks 2–14 | block 15 | all blocks analog |
+   |---|---|---|---|---|---|
+   | BF16 | 1.05× | **1.70×** | 1.01–1.03× | 1.05× | 3.77× |
+   | AWQ W4 | 1.04× | **1.05×** | 1.02–1.04× | 1.03× | 1.77× |
+   | RTN W4 | 1.06× | **2.06×** | 1.02–1.04× | 1.04× | 5.72× |
+
+   (BF16, AWQ W4 and RTN W4 only; INT8 and FP8 track BF16 in every other
+   test.) Block 1 is where the digital residual norm grows ~14× (massive
+   activations), and it is the only block whose analog noise matters on its
+   own. AWQ's scaling makes that block insensitive (1.05×); RTN W4, with the
+   same grid, makes it worse than BF16. This confirms the depth reading. Why
+   AWQ protects block 1 specifically (its scaling of the MLP that produces the
+   massive activations is the natural candidate) is not yet tested.
+6. **Which error source?** Ablations in `eval_analog.py` (`pcm_prog`,
    `pcm_drift_1d`, `pcm_drift_1y`, `pcm_io`) turn on one PCM error source at a
-   time (running).
+   time (not run; dropped for time).
 
 ### Charge-domain noise grounded in published silicon
 
@@ -289,8 +323,9 @@ MOM-capacitor mismatch data; Valavi JSSC'19 and Lee VLSI'21 abstracts only):
 - **Layer-local diagnostics** (`conductance_stats.py`, `output_error.py`) use
   AIHWKit's noise functions directly without DAC/ADC; the depth analysis and
   perplexities use the full tile simulation.
-- **The massive-activation explanation is an interpretation** of the depth
-  data until the per-block sensitivity test confirms it.
+- **The per-block test used 1 seed** and three formats; the block-1 effect
+  (1.70× / 2.06× vs 1.05×) is far above the spread of the other blocks, but
+  smaller per-block differences are not resolved.
 - **Activation quantization is not modeled** in Track B (AIHWKit's DAC replaces
   it), so FP8's A8 is absent there.
 - **No retraining or hardware-aware calibration**, by design; results describe
@@ -300,8 +335,9 @@ MOM-capacitor mismatch data; Valavi JSSC'19 and Lee VLSI'21 abstracts only):
 
 ## Open questions
 
-- Does the per-block sensitivity confirm that block 1 (massive activations)
-  drives the PCM degradation, and that AWQ's advantage is concentrated there?
+- Why does AWQ's scaling make block 1 insensitive? Candidate: the scaling of
+  the MLP that produces the massive activations. Test: analog block 1 with
+  AWQ's scales applied to only that block's MLP or attention.
 - Per-column gain/offset mismatch (systematic, reported for CAP-RAM) is not in
   the charge-domain proxy; does it move the 6–7-bit boundary?
 - Does the ranking flip persist with hardware-aware mapping of group scales?
@@ -330,3 +366,7 @@ MOM-capacitor mismatch data; Valavi JSSC'19 and Lee VLSI'21 abstracts only):
   activations form, and AWQ protects it. Grounded the charge-domain noise in
   published silicon and started a sweep. Found that vLLM prefix caching
   invalidated TTFT and the first systems repeats; fixed and rerunning.
+  Evening: per-block sensitivity confirms block 1 as the only sensitive block
+  and the location of AWQ's advantage. Systems repeats with prefix caching off
+  (mean ± std, true TTFT). Charge-domain sweep complete. VM stopped; the
+  single-source ablations were dropped for time.
