@@ -8,7 +8,44 @@ Model: Llama-3.2-1B. Formats: RTN INT8 (per-channel, W8A16), AWQ W4 (group 128,
 W4A16), FP8 block (128×128 weight blocks, dynamic per-group FP8 activations),
 BF16 reference, RTN W4 (group 128) as the AWQ control.
 
-## Headline findings (as of 2026-11-02)
+## The story (as of 2026-12-15)
+
+**In one sentence:** the ranking of quantization formats measured on a GPU says
+nothing about which format survives analog hardware, and what decides that
+robustness is not the bit width but how the format treats activations.
+
+1. **The surprise.** On the GPU, INT8 is nearly free and AWQ W4 loses
+   accuracy. Under PCM it is the other way round: AWQ W4 is the most robust,
+   INT8 and FP8 degrade exactly like BF16, and after a year of drift the gap is
+   46.7 vs 229 perplexity.
+2. **The false lead.** The natural guess is "fewer bits is more robust". But
+   RTN W4, the same 4-bit grid without AWQ's scaling, is the *least* robust
+   format (27× its digital perplexity after a year, vs 3× for AWQ). And AWQ
+   does not receive less noise: weight error and per-layer output error under
+   the PCM model are the same for every format within ~5%.
+3. **The explanation.** The damage is set in the first blocks: the hidden-state
+   error jumps in block 1 (0-indexed), where Llama forms its massive activations
+   (the residual norm grows ~14×), then stays flat, and the analog noise there
+   carries through to the output. AWQ's scaling, designed to protect salient
+   channels from rounding, also protects that point from device noise (0.37 vs
+   0.42 error after block 1, 0.53 vs 0.74 at the output). Nobody designed it
+   for that.
+4. **The practical consequence.** If the hardware has drift or ADCs with few
+   effective bits, which is what published charge-domain silicon shows (about
+   5–7.5 effective bits), formats must be evaluated on that hardware, and
+   activation-aware scaling is the lever. With ≥ 8 effective ADC bits, the GPU
+   ranking holds again.
+
+**Hook:** a quantization method designed for GPUs turned out to be,
+unintentionally, the best defense against analog noise, and not for the reason
+one would expect.
+
+**Still to confirm:** step 3 rests on the depth analysis; the one-block-at-a-
+time sensitivity test (running) is the direct check that block 1 drives the
+damage. Step 4's boundary comes from the silicon-grounded charge-domain sweep
+(running; first points put it between 5 and 6 effective bits for BF16).
+
+## Headline findings (as of 2026-12-15)
 
 1. **On the GPU, the 8-bit formats are near-lossless and AWQ W4 is the fastest.**
    RTN INT8 and FP8 stay within 0.6% of BF16 perplexity; AWQ W4 loses 18%
@@ -16,16 +53,18 @@ BF16 reference, RTN W4 (group 128) as the AWQ control.
 2. **The GPU accuracy ranking does not transfer to PCM.** RTN INT8 beats AWQ W4
    digitally (12.50 vs 15.01 token ppl), but under PCM drift AWQ W4 degrades far
    less: 26.5 vs 47.3 after 1 day, 46.7 vs 229 after 1 year.
-3. **Under the charge-domain proxy, the ADC decides.** At 8 and 10 ADC bits the
-   GPU ranking holds; at 6 bits it flips in favor of AWQ W4.
-4. **The 8-bit formats behave like BF16 under analog noise.** RTN INT8 tracks
-   BF16 within seed noise in every analog setup; FP8 block does the same and is
-   slightly worse at a 6-bit ADC (35.1 vs 33.8). Only AWQ W4 is robust.
-5. **Cause of AWQ's robustness is not established, but it is not the weight
-   distribution.** All formats use the conductance range alike and have nearly
-   the same weight-domain PCM error (AWQ W4 only 2.5% lower). The leading
-   candidate is AWQ's channel scaling acting on activation-weighted error; the
-   RTN W4 control in Track B decides it (not yet run).
+3. **It is AWQ's scaling, not the 4-bit grid.** RTN W4 (same grid, no AWQ
+   scaling) is the least robust format: 92.8 after 1 day, 435 after 1 year.
+4. **It is not the per-layer error either.** Weight-domain error, conductance
+   use and activation-weighted per-layer output error are the same for every
+   format within ~5% (RTN W4 is even the lowest).
+5. **The first blocks decide.** Hidden-state divergence jumps in block 1 (where
+   massive activations form) and stays flat after; AWQ W4 is lower from that
+   point on, RTN W4 matches BF16 early and diverges fastest in the last blocks.
+6. **Under the charge-domain proxy, the ADC decides.** At 8 and 10 ADC bits the
+   GPU ranking holds; at 6 bits it flips in favor of AWQ W4 (RTN W4 worst).
+   Published silicon sits at about 5–7.5 effective bits, i.e. at the boundary.
+7. **The 8-bit formats behave like BF16 under analog noise** in every setup.
 
 ## Track A: GPU (L4, vLLM 0.31)
 
@@ -52,7 +91,14 @@ Caveats:
 - FP8 block ran through `MarlinFP8ScaledMMLinearKernel` (weight-only):
   block-scaled FP8 GEMMs need Hopper, so activations were not quantized on the
   L4. The FP8 row measures FP8 weights, not W8A8 compute.
-- Single run per format for systems metrics; no repeat-run variance yet.
+- Single run per format for systems metrics; repeats (3 launches × 5 runs)
+  are being rerun.
+- **TTFT in this table is not a true prefill time.** vLLM 0.31 enables prefix
+  caching by default, and the latency runs reused prompts already seen in the
+  throughput run, so TTFT was measured with a cached 512-token prefix. Throughput
+  (first-time prompts) and TPOT are unaffected. Fixed in `bench_systems.py`
+  (prefix caching off, commit `dbb4ce9`); the first repeat attempt (commit
+  `92b4185`) also hit the cache (~2× tok/s on runs 2–5) and was discarded.
 
 ## Track B: simulator mapping validation
 
@@ -83,10 +129,11 @@ weight error at 0.1 × PCM programming noise, 8-bit DAC).
 | RTN INT8 | 12.50 | 12.50 | 22.01 ± 0.10 | 47.3 ± 2.3 | 229 ± 29 | 12.61 ± 0.03 | 13.54 ± 0.05 | 33.8 ± 0.5 |
 | AWQ W4 | 15.01 | 15.01 | **21.35 ± 0.03** | **26.5 ± 0.3** | **46.7 ± 2.3** | 15.14 ± 0.02 | 15.53 ± 0.04 | **26.1 ± 0.3** |
 | FP8 block | 12.56 | 12.56 | 22.34 ± 0.13 | 48.3 ± 2.7 | 241 ± 34 | 12.66 ± 0.03 | 13.72 ± 0.03 | 35.1 ± 0.7 |
+| RTN W4 | 16.24 | 16.24 | 37.6 ± 1.8 | 92.8 ± 5.3 | 435 ± 35 | 16.41 ± 0.05 | 17.37 ± 0.04 | 56.2 ± 0.5 |
 
 Bold = better than RTN INT8 in that setup. Source: `results/aihwkit/<ckpt>/analog.json`;
-BF16 from commit `14931ba`, quantized checkpoints from `8964db6` (no provenance
-block in these files; later runs record it).
+BF16 from commit `14931ba`, RTN INT8 / AWQ W4 / FP8 from `8964db6` (no
+provenance block in these files), RTN W4 from `74ce75a` (with provenance).
 
 Interpretation:
 - **The GPU ranking (INT8 ≈ FP8 > AWQ) reverses under drift, and the order
@@ -111,6 +158,7 @@ Degradation relative to each format's own digital perplexity:
 | RTN INT8 | 1.76× | 3.78× | 18.3× |
 | FP8 block | 1.78× | 3.85× | 19.2× |
 | AWQ W4 | 1.42× | 1.77× | 3.11× |
+| RTN W4 | 2.32× | 5.72× | 26.8× |
 
 - **The 8-bit formats are erased by programming.** PCM programming noise moves
   83% of INT8 weights to another grid level, so on the device INT8 and FP8 are
@@ -127,56 +175,100 @@ Degradation relative to each format's own digital perplexity:
   already better at 1 s. Either the real AWQ checkpoint differs from the
   stand-in, or the advantage comes from error accumulation across layers.
 
-Hypotheses for AWQ's robustness (to test):
-- **(a) 4-bit grid.** The W4 weight distribution (more mass at the group
-  extremes, many exact zeros) could interact differently with conductance-
-  dependent programming noise and drift. Test: RTN W4 in Track B. If RTN W4 is
-  as robust as AWQ W4, it is the grid.
-- **(b) AWQ channel scaling.** AWQ scales salient input channels up, which
-  changes each row's abs-max and so which weights sit at high conductance. In
-  AIHWKit's PCM model the drift exponent decreases with target conductance, so
-  weights mapped higher drift less. Test: RTN W4 vs AWQ W4, and the
-  per-row conductance histograms of both.
-- **Conductance use (tested 2026-12-15, not supported).** Each tile row's
-  abs-max is mapped to g_max, so a weight's conductance is g_rel = |w| / row-max,
-  and every PCMLikeNoiseModel error source is worst at small g_rel. The idea was
-  that AWQ raises the typical g_rel. `conductance_stats.py` on the real
-  checkpoints (source: `results/aihwkit/<ckpt>/conductance.json`):
+### Why is AWQ W4 robust? What was tested (2026-12-15)
 
-  | | mean g_rel | median | zeros | weight err prog | 1 s | 1 day | 1 year |
-  |---|---|---|---|---|---|---|---|
-  | BF16 | 0.234 | 0.195 | 0.00 | 0.094 | 0.124 | 0.159 | 0.202 |
-  | RTN INT8 | 0.234 | 0.195 | 0.01 | 0.094 | 0.124 | 0.159 | 0.202 |
-  | FP8 block | 0.233 | 0.195 | 0.00 | 0.094 | 0.124 | 0.159 | 0.202 |
-  | AWQ W4 | 0.235 | 0.205 | 0.16 | 0.091 | 0.121 | 0.155 | 0.198 |
-  | RTN W4 | 0.238 | 0.210 | 0.16 | 0.091 | 0.121 | 0.155 | 0.198 |
+Each test removes one explanation; sources are `results/aihwkit/<ckpt>/`.
 
-  (Weight err = relative Frobenius error of the weights after AIHWKit's PCM
-  noise model with per-tile global drift compensation, no DAC/ADC, 3 seeds,
-  std ≤ 1e-4.) All formats use the conductance range the same way, and AWQ W4's
-  weight error is only 2.5% below BF16's, while its perplexity degradation at
-  1 day is 1.8× vs 3.8×. **The weight distribution does not explain the
-  robustness.** AWQ W4 and RTN W4 are indistinguishable at weight level, so
-  this test cannot separate (a) from (b) either.
-- **Revised hypothesis: activation-weighted error.** What matters is the
-  output error ||ΔW x||, not ||ΔW||. AWQ scales salient input channels up in
-  the weights (and down in the activations), so device noise on those columns
-  is relatively smaller and is multiplied by smaller activations. That is the
-  mechanism AWQ uses against rounding error, and it would act on analog noise
-  the same way. Prediction: RTN W4 under PCM degrades like BF16, not like
-  AWQ W4. Tests: RTN W4 in Track B (decisive, ~45 min), and per-layer output
-  error ||ΔW X|| / ||W X|| on calibration activations.
-- **Which error source?** Ablations in `eval_analog.py` (`pcm_prog`,
-  `pcm_drift_1d`, `pcm_drift_1y`, `pcm_io`) turn on one PCM error source at a
-  time.
+1. **The 4-bit grid? No.** RTN W4 has the same grid and group size and is the
+   least robust format (table above). The difference between RTN W4 and AWQ
+   W4 is AWQ's scaling.
+2. **Conductance use? No.** Each tile row's abs-max maps to g_max, so
+   g_rel = |w| / row-max, and every PCMLikeNoiseModel error source is worst at
+   small g_rel. `conductance_stats.py` (`conductance.json`): all formats use
+   the range alike, and the weight-domain PCM error (relative Frobenius, per-
+   tile global drift compensation, no DAC/ADC, 3 seeds, std ≤ 1e-4) is nearly
+   identical:
+
+   | | mean g_rel | median | zeros | weight err prog | 1 s | 1 day | 1 year |
+   |---|---|---|---|---|---|---|---|
+   | BF16 | 0.234 | 0.195 | 0.00 | 0.094 | 0.124 | 0.159 | 0.202 |
+   | RTN INT8 | 0.234 | 0.195 | 0.01 | 0.094 | 0.124 | 0.159 | 0.202 |
+   | FP8 block | 0.233 | 0.195 | 0.00 | 0.094 | 0.124 | 0.159 | 0.202 |
+   | AWQ W4 | 0.235 | 0.205 | 0.16 | 0.091 | 0.121 | 0.155 | 0.198 |
+   | RTN W4 | 0.238 | 0.210 | 0.16 | 0.091 | 0.121 | 0.155 | 0.198 |
+
+3. **Smaller per-layer output error on real activations? No.**
+   `output_error.py` (`output_error.json`): ||ΔW X|| / ||W X|| per layer, with
+   X captured from the clean model on 2,048 WikiText-2 train tokens, same PCM
+   noise, 2 seeds, aggregated over layers (energy-weighted):
+
+   | | weight err 1 day | output err prog | 1 s | 1 day | 1 year |
+   |---|---|---|---|---|---|
+   | BF16 / INT8 / FP8 | 0.159 | 0.043 | 0.056 | 0.071 | 0.090 |
+   | AWQ W4 | 0.155 | 0.048 | 0.063 | 0.081 | 0.103 |
+   | RTN W4 | 0.155 | 0.041 | 0.054 | 0.069 | 0.087 |
+
+   The ranking does not match perplexity (RTN W4 lowest, AWQ W4 highest); per
+   projection type the formats are within ~5–7%. AWQ's higher aggregate comes
+   from shifting which layers carry the output energy. The effect is
+   network-level, not per layer.
+4. **Where in the network? The first blocks.** `depth_analysis.py --mode
+   depth` (`depth.json`): whole model analog at PCM 1 day, relative error of
+   the hidden states vs the digital model after each block (0-indexed; the last
+   point is after the final norm), 2 seeds, 16k test tokens:
+
+   | | after block 0 | block 1 | blocks 2–11 | block 14 | block 15 + norm | ppl |
+   |---|---|---|---|---|---|---|
+   | BF16 / INT8 / FP8 | 0.23 | 0.42 | 0.42 → 0.44 | 0.50 | 0.74 | ~47 |
+   | AWQ W4 | 0.22 | 0.37 | 0.37 → 0.38 | 0.41 | 0.53 | 26.5 |
+   | RTN W4 | 0.23 | 0.41 | 0.41 → 0.45 | 0.55 | 0.81 | 90 |
+
+   The digital residual norm grows ~14× in block 1 (0.3k → 4.3k; massive
+   activations), so from there the residual is dominated by a few huge
+   dimensions and the relative error is "set" in block 1. AWQ cuts that early
+   error and keeps the advantage; RTN W4 matches BF16 early and diverges
+   fastest in the last blocks (rounding and device noise compounding). The
+   link to massive activations is an interpretation of these numbers; the
+   one-block-at-a-time test (`--mode blocks`, running) checks it directly.
+5. **Which error source?** Ablations in `eval_analog.py` (`pcm_prog`,
+   `pcm_drift_1d`, `pcm_drift_1y`, `pcm_io`) turn on one PCM error source at a
+   time (running).
+
+### Charge-domain noise grounded in published silicon
+
+Literature check (Jia ISSCC'21, Jia JSSC'20, CAP-RAM JSSC'21, PICO-RAM JSSC'24,
+MOM-capacitor mismatch data; Valavi JSSC'19 and Lee VLSI'21 abstracts only):
+
+- **Measured charge-domain chips are ADC-limited**, not limited by per-weight
+  error ("the dominant chip noise is quantization", Jia ISSCC'21). Column noise
+  0.4–0.7 LSB rms and INL ~1–2 LSB give about **5–7.5 effective bits**
+  (central ~6.5) from nominal 6–8.5-bit ADCs. A 10-bit setting is beyond any
+  chip found.
+- **Per-weight error from capacitor mismatch** (bit-sliced weights, unit-cap
+  σ 0.5–1.2%): about **0.05% / 0.5% / 1.2% of full scale** (low / central /
+  high). Our placeholder (0.1 × PCM programming noise, about 0.1–0.4%) is
+  inside that range, on the optimistic side; in `eval_analog.py` the scales
+  S = 0.02 / 0.2 / 0.5 correspond to low / central / high.
+- Caveats: no paper gives the Verma chips' own unit-cap σ; per-column
+  gain/offset mismatch is systematic and not modeled; the real error scales
+  with active weight bits, not with conductance.
+- Sweep `cd_adc{5,6,7,8}_w{0.2,0.5}` plus `cd_adc7_w{0.02,0.1}`, 2 seeds, all
+  formats (running). First points (BF16): 6 bits at S = 0.2 gives 34.1 (vs
+  33.8 at S = 0.1, so the ADC dominates); 5 bits collapses (742).
 
 ## Threats to validity
 
 - **Per-row tile scaling** (AIHWKit) ignores group/block scales; a real chip
   could map W4 groups differently. Any ranking change must be reported with this
   assumption.
-- **Charge-domain noise level is a placeholder** (0.1 × PCM programming noise),
-  not yet grounded in the Verma papers.
+- **Charge-domain noise level**: the placeholder is inside the range of
+  published silicon, but the proxy models per-weight error with AIHWKit's PCM
+  shape and an ideal ADC; per-column gain/offset mismatch is not modeled.
+- **Layer-local diagnostics** (`conductance_stats.py`, `output_error.py`) use
+  AIHWKit's noise functions directly without DAC/ADC; the depth analysis and
+  perplexities use the full tile simulation.
+- **The massive-activation explanation is an interpretation** of the depth
+  data until the per-block sensitivity test confirms it.
 - **Activation quantization is not modeled** in Track B (AIHWKit's DAC replaces
   it), so FP8's A8 is absent there.
 - **No retraining or hardware-aware calibration**, by design; results describe
@@ -186,8 +278,10 @@ Hypotheses for AWQ's robustness (to test):
 
 ## Open questions
 
-- Is AWQ's robustness due to the 4-bit grid or to AWQ scaling? (RTN W4 control;
-  weight statistics alone cannot tell, see above)
+- Does the per-block sensitivity confirm that block 1 (massive activations)
+  drives the PCM degradation, and that AWQ's advantage is concentrated there?
+- Where exactly is the charge-domain boundary at silicon-grounded noise, and
+  does AWQ W4 move it?
 - Does the ranking flip persist with hardware-aware mapping of group scales?
 - Does Track C (EnCharge hardware) look like the charge-domain proxy at 8+ bits
   (GPU ranking holds) or like the 6-bit case?
@@ -207,3 +301,10 @@ Hypotheses for AWQ's robustness (to test):
   conductance stats on all 5 checkpoints: the weight distribution and the
   weight-domain PCM error are nearly identical across formats, so they do not
   explain AWQ's robustness; revised hypothesis is activation-weighted error.
+  Same day, later: RTN W4 control run (least robust; AWQ's scaling, not the
+  grid, explains the robustness). Activation-weighted per-layer error
+  (`output_error.py`) does not track perplexity, so the effect is
+  network-level. Depth analysis: the error is set in block 1, where massive
+  activations form, and AWQ protects it. Grounded the charge-domain noise in
+  published silicon and started a sweep. Found that vLLM prefix caching
+  invalidated TTFT and the first systems repeats; fixed and rerunning.
