@@ -21,9 +21,11 @@ BF16 reference, RTN W4 (group 128) as the AWQ control.
 4. **The 8-bit formats behave like BF16 under analog noise.** RTN INT8 tracks
    BF16 within seed noise in every analog setup; FP8 block does the same and is
    slightly worse at a 6-bit ADC (35.1 vs 33.8). Only AWQ W4 is robust.
-5. **Cause of AWQ's robustness is not established.** It could be the 4-bit grid
-   or AWQ's channel scaling; the RTN W4 control separates the two (not yet run
-   in Track B).
+5. **Cause of AWQ's robustness is not established, but it is not the weight
+   distribution.** All formats use the conductance range alike and have nearly
+   the same weight-domain PCM error (AWQ W4 only 2.5% lower). The leading
+   candidate is AWQ's channel scaling acting on activation-weighted error; the
+   RTN W4 control in Track B decides it (not yet run).
 
 ## Track A: GPU (L4, vLLM 0.31)
 
@@ -135,23 +137,35 @@ Hypotheses for AWQ's robustness (to test):
   AIHWKit's PCM model the drift exponent decreases with target conductance, so
   weights mapped higher drift less. Test: RTN W4 vs AWQ W4, and the
   per-row conductance histograms of both.
-- **Unifying mechanism: conductance use.** Each tile row's abs-max is mapped to
-  g_max, so a weight's conductance is g_rel = |w| / row-max. Every
-  PCMLikeNoiseModel error source is worst at small g_rel: programming noise is
-  nearly constant in µS (so relatively larger), the drift exponent's mean rises
-  below g_rel ≈ 0.2 and its spread (what global compensation cannot undo) rises
-  below ≈ 0.33, and read noise scales as g_rel^-0.65. Heavy-tailed weights put
-  most mass near zero conductance. Whatever raises the typical g_rel (grid
-  shape, AWQ scaling) should make a format robust; (a) and (b) are two ways to
-  do it. Test: `scripts/eval_aihwkit/conductance_stats.py` (g_rel histograms
-  and a weight-domain PCM error per checkpoint, no tiles). If its error ranks
-  the formats like the perplexity does, the weight distribution explains the
-  result.
-  - Synthetic preview (Student-t weights, 2048×2048, 1 seed): INT8 rowwise is
-    identical to full precision (rel. error 0.243 at 1 day), a plain W4 g128
-    grid barely helps (0.232), a Gaussian matrix with the same std is much
-    better (0.153). If the real RTN W4 checkpoint behaves like this, AWQ's
-    scaling, not the grid, is the cause. To be confirmed on real weights.
+- **Conductance use (tested 2026-12-15, not supported).** Each tile row's
+  abs-max is mapped to g_max, so a weight's conductance is g_rel = |w| / row-max,
+  and every PCMLikeNoiseModel error source is worst at small g_rel. The idea was
+  that AWQ raises the typical g_rel. `conductance_stats.py` on the real
+  checkpoints (source: `results/aihwkit/<ckpt>/conductance.json`):
+
+  | | mean g_rel | median | zeros | weight err prog | 1 s | 1 day | 1 year |
+  |---|---|---|---|---|---|---|---|
+  | BF16 | 0.234 | 0.195 | 0.00 | 0.094 | 0.124 | 0.159 | 0.202 |
+  | RTN INT8 | 0.234 | 0.195 | 0.01 | 0.094 | 0.124 | 0.159 | 0.202 |
+  | FP8 block | 0.233 | 0.195 | 0.00 | 0.094 | 0.124 | 0.159 | 0.202 |
+  | AWQ W4 | 0.235 | 0.205 | 0.16 | 0.091 | 0.121 | 0.155 | 0.198 |
+  | RTN W4 | 0.238 | 0.210 | 0.16 | 0.091 | 0.121 | 0.155 | 0.198 |
+
+  (Weight err = relative Frobenius error of the weights after AIHWKit's PCM
+  noise model with per-tile global drift compensation, no DAC/ADC, 3 seeds,
+  std ≤ 1e-4.) All formats use the conductance range the same way, and AWQ W4's
+  weight error is only 2.5% below BF16's, while its perplexity degradation at
+  1 day is 1.8× vs 3.8×. **The weight distribution does not explain the
+  robustness.** AWQ W4 and RTN W4 are indistinguishable at weight level, so
+  this test cannot separate (a) from (b) either.
+- **Revised hypothesis: activation-weighted error.** What matters is the
+  output error ||ΔW x||, not ||ΔW||. AWQ scales salient input channels up in
+  the weights (and down in the activations), so device noise on those columns
+  is relatively smaller and is multiplied by smaller activations. That is the
+  mechanism AWQ uses against rounding error, and it would act on analog noise
+  the same way. Prediction: RTN W4 under PCM degrades like BF16, not like
+  AWQ W4. Tests: RTN W4 in Track B (decisive, ~45 min), and per-layer output
+  error ||ΔW X|| / ||W X|| on calibration activations.
 - **Which error source?** Ablations in `eval_analog.py` (`pcm_prog`,
   `pcm_drift_1d`, `pcm_drift_1y`, `pcm_io`) turn on one PCM error source at a
   time.
@@ -172,7 +186,8 @@ Hypotheses for AWQ's robustness (to test):
 
 ## Open questions
 
-- Is AWQ's robustness due to the 4-bit grid or to AWQ scaling? (RTN W4 control)
+- Is AWQ's robustness due to the 4-bit grid or to AWQ scaling? (RTN W4 control;
+  weight statistics alone cannot tell, see above)
 - Does the ranking flip persist with hardware-aware mapping of group scales?
 - Does Track C (EnCharge hardware) look like the charge-domain proxy at 8+ bits
   (GPU ranking holds) or like the 6-bit case?
@@ -188,5 +203,7 @@ Hypotheses for AWQ's robustness (to test):
   the control that explains AWQ's robustness, so it runs next session.
 - **2026-12-15**: Interpretation of the PCM results (relative degradation,
   conductance-use mechanism). Added `conductance_stats.py` (g_rel histograms,
-  weight-domain PCM error) and single-source PCM ablation configs; not yet run
-  on the real checkpoints.
+  weight-domain PCM error) and single-source PCM ablation configs. Ran the
+  conductance stats on all 5 checkpoints: the weight distribution and the
+  weight-domain PCM error are nearly identical across formats, so they do not
+  explain AWQ's robustness; revised hypothesis is activation-weighted error.

@@ -71,6 +71,66 @@ B,rtn_int8,pcm_1y,wikitext_token_ppl,229.2,28.64,3,ppl,16384 tokens,,results/aih
 B,rtn_int8,cd_adc6,wikitext_token_ppl,33.81,0.4797,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
 B,rtn_int8,cd_adc8,wikitext_token_ppl,13.54,0.04982,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
 B,rtn_int8,cd_adc10,wikitext_token_ppl,12.61,0.02634,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
+B-conductance,awq_w4,g_rel,mean,0.2346,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json
+B-conductance,awq_w4,g_rel,rms,0.3036,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json
+B-conductance,awq_w4,g_rel,frac_zero,0.1623,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json
+B-conductance,awq_w4,g_rel,frac_below_0.2,0.4987,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json
+B-conductance,awq_w4,g_rel,frac_below_0.05,0.1643,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json
+B-conductance,awq_w4,prog,weight_rel_err,0.09135,7.39e-06,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/awq_w4/conductance.json
+B-conductance,awq_w4,full_1s,weight_rel_err,0.1207,9.556e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/awq_w4/conductance.json
+B-conductance,awq_w4,full_1d,weight_rel_err,0.1552,9.661e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/awq_w4/conductance.json
+B-conductance,awq_w4,full_1y,weight_rel_err,0.1976,7.963e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/awq_w4/conductance.json
+B-conductance,awq_w4,drift_1s,weight_rel_err,0.0004857,1.269e-07,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/awq_w4/conductance.json
+B-conductance,awq_w4,drift_1d,weight_rel_err,0.08244,2.392e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/awq_w4/conductance.json
+B-conductance,awq_w4,drift_1y,weight_rel_err,0.1403,4.369e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/awq_w4/conductance.json
+B-conductance,bf16,g_rel,mean,0.2337,,973078528,,,6767148,results/aihwkit/bf16/conductance.json
+B-conductance,bf16,g_rel,rms,0.2979,,973078528,,,6767148,results/aihwkit/bf16/conductance.json
+B-conductance,bf16,g_rel,frac_zero,0,,973078528,,,6767148,results/aihwkit/bf16/conductance.json
+B-conductance,bf16,g_rel,frac_below_0.2,0.5177,,973078528,,,6767148,results/aihwkit/bf16/conductance.json
+B-conductance,bf16,g_rel,frac_below_0.05,0.1432,,973078528,,,6767148,results/aihwkit/bf16/conductance.json
+B-conductance,bf16,prog,weight_rel_err,0.094,6.183e-06,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/bf16/conductance.json
+B-conductance,bf16,full_1s,weight_rel_err,0.124,5.758e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/bf16/conductance.json
+B-conductance,bf16,full_1d,weight_rel_err,0.1591,7.165e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/bf16/conductance.json
+B-conductance,bf16,full_1y,weight_rel_err,0.2021,8.621e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/bf16/conductance.json
+B-conductance,bf16,drift_1s,weight_rel_err,0.0005015,9.683e-08,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/bf16/conductance.json
+B-conductance,bf16,drift_1d,weight_rel_err,0.08461,1.779e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/bf16/conductance.json
+B-conductance,bf16,drift_1y,weight_rel_err,0.1436,3.222e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/bf16/conductance.json
+B-conductance,fp8_block,g_rel,mean,0.2332,,973078528,,,6767148,results/aihwkit/fp8_block/conductance.json
+B-conductance,fp8_block,g_rel,rms,0.2974,,973078528,,,6767148,results/aihwkit/fp8_block/conductance.json
+B-conductance,fp8_block,g_rel,frac_zero,1.261e-05,,973078528,,,6767148,results/aihwkit/fp8_block/conductance.json
+B-conductance,fp8_block,g_rel,frac_below_0.2,0.5177,,973078528,,,6767148,results/aihwkit/fp8_block/conductance.json
+B-conductance,fp8_block,g_rel,frac_below_0.05,0.1432,,973078528,,,6767148,results/aihwkit/fp8_block/conductance.json
+B-conductance,fp8_block,prog,weight_rel_err,0.0941,6.132e-06,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/fp8_block/conductance.json
+B-conductance,fp8_block,full_1s,weight_rel_err,0.1242,5.925e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/fp8_block/conductance.json
+B-conductance,fp8_block,full_1d,weight_rel_err,0.1593,7.015e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/fp8_block/conductance.json
+B-conductance,fp8_block,full_1y,weight_rel_err,0.2024,7.794e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/fp8_block/conductance.json
+B-conductance,fp8_block,drift_1s,weight_rel_err,0.000502,9.787e-08,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/fp8_block/conductance.json
+B-conductance,fp8_block,drift_1d,weight_rel_err,0.0847,1.792e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/fp8_block/conductance.json
+B-conductance,fp8_block,drift_1y,weight_rel_err,0.1438,3.24e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/fp8_block/conductance.json
+B-conductance,rtn_int8,g_rel,mean,0.2338,,973078528,,,6767148,results/aihwkit/rtn_int8/conductance.json
+B-conductance,rtn_int8,g_rel,rms,0.298,,973078528,,,6767148,results/aihwkit/rtn_int8/conductance.json
+B-conductance,rtn_int8,g_rel,frac_zero,0.01378,,973078528,,,6767148,results/aihwkit/rtn_int8/conductance.json
+B-conductance,rtn_int8,g_rel,frac_below_0.2,0.5164,,973078528,,,6767148,results/aihwkit/rtn_int8/conductance.json
+B-conductance,rtn_int8,g_rel,frac_below_0.05,0.1435,,973078528,,,6767148,results/aihwkit/rtn_int8/conductance.json
+B-conductance,rtn_int8,prog,weight_rel_err,0.09396,6.188e-06,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_int8/conductance.json
+B-conductance,rtn_int8,full_1s,weight_rel_err,0.124,5.62e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_int8/conductance.json
+B-conductance,rtn_int8,full_1d,weight_rel_err,0.1591,7.066e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_int8/conductance.json
+B-conductance,rtn_int8,full_1y,weight_rel_err,0.2021,8.587e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_int8/conductance.json
+B-conductance,rtn_int8,drift_1s,weight_rel_err,0.0005013,9.743e-08,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_int8/conductance.json
+B-conductance,rtn_int8,drift_1d,weight_rel_err,0.08458,1.783e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_int8/conductance.json
+B-conductance,rtn_int8,drift_1y,weight_rel_err,0.1436,3.227e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_int8/conductance.json
+B-conductance,rtn_w4,g_rel,mean,0.2377,,973078528,,,6767148,results/aihwkit/rtn_w4/conductance.json
+B-conductance,rtn_w4,g_rel,rms,0.3068,,973078528,,,6767148,results/aihwkit/rtn_w4/conductance.json
+B-conductance,rtn_w4,g_rel,frac_zero,0.161,,973078528,,,6767148,results/aihwkit/rtn_w4/conductance.json
+B-conductance,rtn_w4,g_rel,frac_below_0.2,0.4909,,973078528,,,6767148,results/aihwkit/rtn_w4/conductance.json
+B-conductance,rtn_w4,g_rel,frac_below_0.05,0.162,,973078528,,,6767148,results/aihwkit/rtn_w4/conductance.json
+B-conductance,rtn_w4,prog,weight_rel_err,0.09135,5.644e-06,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_w4/conductance.json
+B-conductance,rtn_w4,full_1s,weight_rel_err,0.1207,4.011e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_w4/conductance.json
+B-conductance,rtn_w4,full_1d,weight_rel_err,0.1553,5.295e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_w4/conductance.json
+B-conductance,rtn_w4,full_1y,weight_rel_err,0.1977,7.091e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_w4/conductance.json
+B-conductance,rtn_w4,drift_1s,weight_rel_err,0.000486,9.554e-08,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_w4/conductance.json
+B-conductance,rtn_w4,drift_1d,weight_rel_err,0.08251,1.752e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_w4/conductance.json
+B-conductance,rtn_w4,drift_1y,weight_rel_err,0.1404,3.167e-05,3,,"weight domain, no DAC/ADC",6767148,results/aihwkit/rtn_w4/conductance.json
 B-validation,rtn_int8,layer_check,quant_out_rel_err_vs_fp,0.005557,,6,,mean over layers,,results/aihwkit/mapping_validation.json
 B-validation,rtn_int8,layer_check,storage_max_abs_err,2.235e-08,,6,,mean over layers,,results/aihwkit/mapping_validation.json
 B-validation,rtn_int8,layer_check,grid_mismatch_frac,0,,6,,mean over layers,,results/aihwkit/mapping_validation.json
