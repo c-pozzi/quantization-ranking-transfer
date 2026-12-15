@@ -170,6 +170,566 @@
           "eval_s": 23.09399035200022
         }
       ]
+    },
+    "cd_adc8_w0.2": {
+      "ppl_mean": 15.54518985748291,
+      "ppl_std": 0.03663201630115509,
+      "runs": [
+        {
+          "seed": 0,
+          "ppl": 15.519287109375,
+          "build_s": 103.44056994800121,
+          "eval_s": 23.67509000300015
+        },
+        {
+          "seed": 1,
+          "ppl": 15.57109260559082,
+          "build_s": 100.94908432800003,
+          "eval_s": 23.383451760999378
+        }
+      ],
+      "provenance": {
+        "code": {
+          "commit": "dbb4ce92497c21325e9025864dc58a85b3b98433",
+          "dirty": false,
+          "source": "CODE_VERSION"
+        },
+        "utc": "2026-12-15T16:41:38+00:00",
+        "host": "sllm-l4",
+        "gpu": "NVIDIA L4, 580.178.04",
+        "python": "3.10.12",
+        "packages": {
+          "torch": "2.13.0+cu129",
+          "transformers": "5.20.2",
+          "compressed-tensors": "0.19.0",
+          "aihwkit": "1.1.0",
+          "datasets": "5.1.0"
+        },
+        "argv": [
+          "eval_analog.py",
+          "--model",
+          "../../checkpoints/Llama-3.2-1B-AWQ-W4A16",
+          "--name",
+          "awq_w4",
+          "--configs",
+          "cd_adc8_w0.2",
+          "cd_adc7_w0.2",
+          "cd_adc6_w0.2",
+          "cd_adc5_w0.2",
+          "cd_adc8_w0.5",
+          "cd_adc7_w0.5",
+          "cd_adc6_w0.5",
+          "cd_adc5_w0.5",
+          "cd_adc7_w0.1",
+          "cd_adc7_w0.02",
+          "--seeds",
+          "2"
+        ]
+      }
+    },
+    "cd_adc7_w0.2": {
+      "ppl_mean": 17.043193817138672,
+      "ppl_std": 0.14445511996746063,
+      "runs": [
+        {
+          "seed": 0,
+          "ppl": 16.94104766845703,
+          "build_s": 100.53457536999849,
+          "eval_s": 23.225672635000592
+        },
+        {
+          "seed": 1,
+          "ppl": 17.14533805847168,
+          "build_s": 100.66134676300135,
+          "eval_s": 23.29373396899973
+        }
+      ],
+      "provenance": {
+        "code": {
+          "commit": "dbb4ce92497c21325e9025864dc58a85b3b98433",
+          "dirty": false,
+          "source": "CODE_VERSION"
+        },
+        "utc": "2026-12-15T16:45:48+00:00",
+        "host": "sllm-l4",
+        "gpu": "NVIDIA L4, 580.178.04",
+        "python": "3.10.12",
+        "packages": {
+          "torch": "2.13.0+cu129",
+          "transformers": "5.20.2",
+          "compressed-tensors": "0.19.0",
+          "aihwkit": "1.1.0",
+          "datasets": "5.1.0"
+        },
+        "argv": [
+          "eval_analog.py",
+          "--model",
+          "../../checkpoints/Llama-3.2-1B-AWQ-W4A16",
+          "--name",
+          "awq_w4",
+          "--configs",
+          "cd_adc8_w0.2",
+          "cd_adc7_w0.2",
+          "cd_adc6_w0.2",
+          "cd_adc5_w0.2",
+          "cd_adc8_w0.5",
+          "cd_adc7_w0.5",
+          "cd_adc6_w0.5",
+          "cd_adc5_w0.5",
+          "cd_adc7_w0.1",
+          "cd_adc7_w0.02",
+          "--seeds",
+          "2"
+        ]
+      }
+    },
+    "cd_adc6_w0.2": {
+      "ppl_mean": 26.07586669921875,
+      "ppl_std": 0.11885546147823334,
+      "runs": [
+        {
+          "seed": 0,
+          "ppl": 26.159910202026367,
+          "build_s": 99.42791874199975,
+          "eval_s": 23.27985106699998
+        },
+        {
+          "seed": 1,
+          "ppl": 25.991823196411133,
+          "build_s": 100.82578005899995,
+          "eval_s": 23.243759259999933
+        }
+      ],
+      "provenance": {
+        "code": {
+          "commit": "dbb4ce92497c21325e9025864dc58a85b3b98433",
+          "dirty": false,
+          "source": "CODE_VERSION"
+        },
+        "utc": "2026-12-15T16:49:57+00:00",
+        "host": "sllm-l4",
+        "gpu": "NVIDIA L4, 580.178.04",
+        "python": "3.10.12",
+        "packages": {
+          "torch": "2.13.0+cu129",
+          "transformers": "5.20.2",
+          "compressed-tensors": "0.19.0",
+          "aihwkit": "1.1.0",
+          "datasets": "5.1.0"
+        },
+        "argv": [
+          "eval_analog.py",
+          "--model",
+          "../../checkpoints/Llama-3.2-1B-AWQ-W4A16",
+          "--name",
+          "awq_w4",
+          "--configs",
+          "cd_adc8_w0.2",
+          "cd_adc7_w0.2",
+          "cd_adc6_w0.2",
+          "cd_adc5_w0.2",
+          "cd_adc8_w0.5",
+          "cd_adc7_w0.5",
+          "cd_adc6_w0.5",
+          "cd_adc5_w0.5",
+          "cd_adc7_w0.1",
+          "cd_adc7_w0.02",
+          "--seeds",
+          "2"
+        ]
+      }
+    },
+    "cd_adc5_w0.2": {
+      "ppl_mean": 564.6644287109375,
+      "ppl_std": 11.059635162353516,
+      "runs": [
+        {
+          "seed": 0,
+          "ppl": 572.4847412109375,
+          "build_s": 100.46170348600026,
+          "eval_s": 22.888268752998556
+        },
+        {
+          "seed": 1,
+          "ppl": 556.8440551757812,
+          "build_s": 101.0016963500002,
+          "eval_s": 22.980396588000076
+        }
+      ],
+      "provenance": {
+        "code": {
+          "commit": "dbb4ce92497c21325e9025864dc58a85b3b98433",
+          "dirty": false,
+          "source": "CODE_VERSION"
+        },
+        "utc": "2026-12-15T16:54:07+00:00",
+        "host": "sllm-l4",
+        "gpu": "NVIDIA L4, 580.178.04",
+        "python": "3.10.12",
+        "packages": {
+          "torch": "2.13.0+cu129",
+          "transformers": "5.20.2",
+          "compressed-tensors": "0.19.0",
+          "aihwkit": "1.1.0",
+          "datasets": "5.1.0"
+        },
+        "argv": [
+          "eval_analog.py",
+          "--model",
+          "../../checkpoints/Llama-3.2-1B-AWQ-W4A16",
+          "--name",
+          "awq_w4",
+          "--configs",
+          "cd_adc8_w0.2",
+          "cd_adc7_w0.2",
+          "cd_adc6_w0.2",
+          "cd_adc5_w0.2",
+          "cd_adc8_w0.5",
+          "cd_adc7_w0.5",
+          "cd_adc6_w0.5",
+          "cd_adc5_w0.5",
+          "cd_adc7_w0.1",
+          "cd_adc7_w0.02",
+          "--seeds",
+          "2"
+        ]
+      }
+    },
+    "cd_adc8_w0.5": {
+      "ppl_mean": 15.980297088623047,
+      "ppl_std": 0.012624498456716537,
+      "runs": [
+        {
+          "seed": 0,
+          "ppl": 15.971369743347168,
+          "build_s": 101.18708366400097,
+          "eval_s": 23.379730369000754
+        },
+        {
+          "seed": 1,
+          "ppl": 15.98922348022461,
+          "build_s": 101.54274981199887,
+          "eval_s": 23.390393670000776
+        }
+      ],
+      "provenance": {
+        "code": {
+          "commit": "dbb4ce92497c21325e9025864dc58a85b3b98433",
+          "dirty": false,
+          "source": "CODE_VERSION"
+        },
+        "utc": "2026-12-15T16:58:19+00:00",
+        "host": "sllm-l4",
+        "gpu": "NVIDIA L4, 580.178.04",
+        "python": "3.10.12",
+        "packages": {
+          "torch": "2.13.0+cu129",
+          "transformers": "5.20.2",
+          "compressed-tensors": "0.19.0",
+          "aihwkit": "1.1.0",
+          "datasets": "5.1.0"
+        },
+        "argv": [
+          "eval_analog.py",
+          "--model",
+          "../../checkpoints/Llama-3.2-1B-AWQ-W4A16",
+          "--name",
+          "awq_w4",
+          "--configs",
+          "cd_adc8_w0.2",
+          "cd_adc7_w0.2",
+          "cd_adc6_w0.2",
+          "cd_adc5_w0.2",
+          "cd_adc8_w0.5",
+          "cd_adc7_w0.5",
+          "cd_adc6_w0.5",
+          "cd_adc5_w0.5",
+          "cd_adc7_w0.1",
+          "cd_adc7_w0.02",
+          "--seeds",
+          "2"
+        ]
+      }
+    },
+    "cd_adc7_w0.5": {
+      "ppl_mean": 17.655498504638672,
+      "ppl_std": 0.08541042357683182,
+      "runs": [
+        {
+          "seed": 0,
+          "ppl": 17.595104217529297,
+          "build_s": 101.54822351599978,
+          "eval_s": 23.30478366100033
+        },
+        {
+          "seed": 1,
+          "ppl": 17.715892791748047,
+          "build_s": 101.72168656899885,
+          "eval_s": 23.22686668299866
+        }
+      ],
+      "provenance": {
+        "code": {
+          "commit": "dbb4ce92497c21325e9025864dc58a85b3b98433",
+          "dirty": false,
+          "source": "CODE_VERSION"
+        },
+        "utc": "2026-12-15T17:02:31+00:00",
+        "host": "sllm-l4",
+        "gpu": "NVIDIA L4, 580.178.04",
+        "python": "3.10.12",
+        "packages": {
+          "torch": "2.13.0+cu129",
+          "transformers": "5.20.2",
+          "compressed-tensors": "0.19.0",
+          "aihwkit": "1.1.0",
+          "datasets": "5.1.0"
+        },
+        "argv": [
+          "eval_analog.py",
+          "--model",
+          "../../checkpoints/Llama-3.2-1B-AWQ-W4A16",
+          "--name",
+          "awq_w4",
+          "--configs",
+          "cd_adc8_w0.2",
+          "cd_adc7_w0.2",
+          "cd_adc6_w0.2",
+          "cd_adc5_w0.2",
+          "cd_adc8_w0.5",
+          "cd_adc7_w0.5",
+          "cd_adc6_w0.5",
+          "cd_adc5_w0.5",
+          "cd_adc7_w0.1",
+          "cd_adc7_w0.02",
+          "--seeds",
+          "2"
+        ]
+      }
+    },
+    "cd_adc6_w0.5": {
+      "ppl_mean": 28.37107276916504,
+      "ppl_std": 0.8703425526618958,
+      "runs": [
+        {
+          "seed": 0,
+          "ppl": 27.755647659301758,
+          "build_s": 101.12100463100069,
+          "eval_s": 23.211731032999523
+        },
+        {
+          "seed": 1,
+          "ppl": 28.98649787902832,
+          "build_s": 101.58293842700004,
+          "eval_s": 23.1126047559992
+        }
+      ],
+      "provenance": {
+        "code": {
+          "commit": "dbb4ce92497c21325e9025864dc58a85b3b98433",
+          "dirty": false,
+          "source": "CODE_VERSION"
+        },
+        "utc": "2026-12-15T17:06:43+00:00",
+        "host": "sllm-l4",
+        "gpu": "NVIDIA L4, 580.178.04",
+        "python": "3.10.12",
+        "packages": {
+          "torch": "2.13.0+cu129",
+          "transformers": "5.20.2",
+          "compressed-tensors": "0.19.0",
+          "aihwkit": "1.1.0",
+          "datasets": "5.1.0"
+        },
+        "argv": [
+          "eval_analog.py",
+          "--model",
+          "../../checkpoints/Llama-3.2-1B-AWQ-W4A16",
+          "--name",
+          "awq_w4",
+          "--configs",
+          "cd_adc8_w0.2",
+          "cd_adc7_w0.2",
+          "cd_adc6_w0.2",
+          "cd_adc5_w0.2",
+          "cd_adc8_w0.5",
+          "cd_adc7_w0.5",
+          "cd_adc6_w0.5",
+          "cd_adc5_w0.5",
+          "cd_adc7_w0.1",
+          "cd_adc7_w0.02",
+          "--seeds",
+          "2"
+        ]
+      }
+    },
+    "cd_adc5_w0.5": {
+      "ppl_mean": 578.8916015625,
+      "ppl_std": 28.02130699157715,
+      "runs": [
+        {
+          "seed": 0,
+          "ppl": 559.0775756835938,
+          "build_s": 101.32310044099904,
+          "eval_s": 22.974700187000053
+        },
+        {
+          "seed": 1,
+          "ppl": 598.7056884765625,
+          "build_s": 101.60476662499968,
+          "eval_s": 22.939519478000875
+        }
+      ],
+      "provenance": {
+        "code": {
+          "commit": "dbb4ce92497c21325e9025864dc58a85b3b98433",
+          "dirty": false,
+          "source": "CODE_VERSION"
+        },
+        "utc": "2026-12-15T17:10:54+00:00",
+        "host": "sllm-l4",
+        "gpu": "NVIDIA L4, 580.178.04",
+        "python": "3.10.12",
+        "packages": {
+          "torch": "2.13.0+cu129",
+          "transformers": "5.20.2",
+          "compressed-tensors": "0.19.0",
+          "aihwkit": "1.1.0",
+          "datasets": "5.1.0"
+        },
+        "argv": [
+          "eval_analog.py",
+          "--model",
+          "../../checkpoints/Llama-3.2-1B-AWQ-W4A16",
+          "--name",
+          "awq_w4",
+          "--configs",
+          "cd_adc8_w0.2",
+          "cd_adc7_w0.2",
+          "cd_adc6_w0.2",
+          "cd_adc5_w0.2",
+          "cd_adc8_w0.5",
+          "cd_adc7_w0.5",
+          "cd_adc6_w0.5",
+          "cd_adc5_w0.5",
+          "cd_adc7_w0.1",
+          "cd_adc7_w0.02",
+          "--seeds",
+          "2"
+        ]
+      }
+    },
+    "cd_adc7_w0.1": {
+      "ppl_mean": 16.981081008911133,
+      "ppl_std": 0.021819254383444786,
+      "runs": [
+        {
+          "seed": 0,
+          "ppl": 16.965652465820312,
+          "build_s": 100.82390420199954,
+          "eval_s": 23.317025116000877
+        },
+        {
+          "seed": 1,
+          "ppl": 16.996509552001953,
+          "build_s": 101.54687663300138,
+          "eval_s": 23.35783909299971
+        }
+      ],
+      "provenance": {
+        "code": {
+          "commit": "dbb4ce92497c21325e9025864dc58a85b3b98433",
+          "dirty": false,
+          "source": "CODE_VERSION"
+        },
+        "utc": "2026-12-15T17:15:06+00:00",
+        "host": "sllm-l4",
+        "gpu": "NVIDIA L4, 580.178.04",
+        "python": "3.10.12",
+        "packages": {
+          "torch": "2.13.0+cu129",
+          "transformers": "5.20.2",
+          "compressed-tensors": "0.19.0",
+          "aihwkit": "1.1.0",
+          "datasets": "5.1.0"
+        },
+        "argv": [
+          "eval_analog.py",
+          "--model",
+          "../../checkpoints/Llama-3.2-1B-AWQ-W4A16",
+          "--name",
+          "awq_w4",
+          "--configs",
+          "cd_adc8_w0.2",
+          "cd_adc7_w0.2",
+          "cd_adc6_w0.2",
+          "cd_adc5_w0.2",
+          "cd_adc8_w0.5",
+          "cd_adc7_w0.5",
+          "cd_adc6_w0.5",
+          "cd_adc5_w0.5",
+          "cd_adc7_w0.1",
+          "cd_adc7_w0.02",
+          "--seeds",
+          "2"
+        ]
+      }
+    },
+    "cd_adc7_w0.02": {
+      "ppl_mean": 16.995372772216797,
+      "ppl_std": 0.015933532267808914,
+      "runs": [
+        {
+          "seed": 0,
+          "ppl": 17.00663948059082,
+          "build_s": 101.28094816399971,
+          "eval_s": 23.265682655999626
+        },
+        {
+          "seed": 1,
+          "ppl": 16.984106063842773,
+          "build_s": 101.43304916399939,
+          "eval_s": 23.41270575999988
+        }
+      ],
+      "provenance": {
+        "code": {
+          "commit": "dbb4ce92497c21325e9025864dc58a85b3b98433",
+          "dirty": false,
+          "source": "CODE_VERSION"
+        },
+        "utc": "2026-12-15T17:19:18+00:00",
+        "host": "sllm-l4",
+        "gpu": "NVIDIA L4, 580.178.04",
+        "python": "3.10.12",
+        "packages": {
+          "torch": "2.13.0+cu129",
+          "transformers": "5.20.2",
+          "compressed-tensors": "0.19.0",
+          "aihwkit": "1.1.0",
+          "datasets": "5.1.0"
+        },
+        "argv": [
+          "eval_analog.py",
+          "--model",
+          "../../checkpoints/Llama-3.2-1B-AWQ-W4A16",
+          "--name",
+          "awq_w4",
+          "--configs",
+          "cd_adc8_w0.2",
+          "cd_adc7_w0.2",
+          "cd_adc6_w0.2",
+          "cd_adc5_w0.2",
+          "cd_adc8_w0.5",
+          "cd_adc7_w0.5",
+          "cd_adc6_w0.5",
+          "cd_adc5_w0.5",
+          "cd_adc7_w0.1",
+          "cd_adc7_w0.02",
+          "--seeds",
+          "2"
+        ]
+      }
     }
   }
 }

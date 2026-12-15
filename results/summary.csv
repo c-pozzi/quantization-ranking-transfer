@@ -47,6 +47,16 @@ B,awq_w4,pcm_1y,wikitext_token_ppl,46.7,2.273,3,ppl,16384 tokens,,results/aihwki
 B,awq_w4,cd_adc6,wikitext_token_ppl,26.07,0.2694,3,ppl,16384 tokens,,results/aihwkit/awq_w4/analog.json
 B,awq_w4,cd_adc8,wikitext_token_ppl,15.53,0.03701,3,ppl,16384 tokens,,results/aihwkit/awq_w4/analog.json
 B,awq_w4,cd_adc10,wikitext_token_ppl,15.14,0.01639,3,ppl,16384 tokens,,results/aihwkit/awq_w4/analog.json
+B,awq_w4,cd_adc8_w0.2,wikitext_token_ppl,15.55,0.03663,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/awq_w4/analog.json
+B,awq_w4,cd_adc7_w0.2,wikitext_token_ppl,17.04,0.1445,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/awq_w4/analog.json
+B,awq_w4,cd_adc6_w0.2,wikitext_token_ppl,26.08,0.1189,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/awq_w4/analog.json
+B,awq_w4,cd_adc5_w0.2,wikitext_token_ppl,564.7,11.06,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/awq_w4/analog.json
+B,awq_w4,cd_adc8_w0.5,wikitext_token_ppl,15.98,0.01262,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/awq_w4/analog.json
+B,awq_w4,cd_adc7_w0.5,wikitext_token_ppl,17.66,0.08541,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/awq_w4/analog.json
+B,awq_w4,cd_adc6_w0.5,wikitext_token_ppl,28.37,0.8703,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/awq_w4/analog.json
+B,awq_w4,cd_adc5_w0.5,wikitext_token_ppl,578.9,28.02,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/awq_w4/analog.json
+B,awq_w4,cd_adc7_w0.1,wikitext_token_ppl,16.98,0.02182,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/awq_w4/analog.json
+B,awq_w4,cd_adc7_w0.02,wikitext_token_ppl,17,0.01593,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/awq_w4/analog.json
 B,bf16,digital,wikitext_token_ppl,12.48,0,1,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
 B,bf16,ideal,wikitext_token_ppl,12.48,0,1,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
 B,bf16,pcm_1s,wikitext_token_ppl,21.98,0.1478,3,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
@@ -55,6 +65,16 @@ B,bf16,pcm_1y,wikitext_token_ppl,229.6,32.25,3,ppl,16384 tokens,,results/aihwkit
 B,bf16,cd_adc6,wikitext_token_ppl,33.76,0.5901,3,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
 B,bf16,cd_adc8,wikitext_token_ppl,13.6,0.02793,3,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
 B,bf16,cd_adc10,wikitext_token_ppl,12.59,0.01651,3,ppl,16384 tokens,,results/aihwkit/bf16/analog.json
+B,bf16,cd_adc8_w0.2,wikitext_token_ppl,13.68,0.008423,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/bf16/analog.json
+B,bf16,cd_adc7_w0.2,wikitext_token_ppl,15.78,0.2082,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/bf16/analog.json
+B,bf16,cd_adc6_w0.2,wikitext_token_ppl,34.06,0.1507,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/bf16/analog.json
+B,bf16,cd_adc5_w0.2,wikitext_token_ppl,736.3,8.195,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/bf16/analog.json
+B,bf16,cd_adc8_w0.5,wikitext_token_ppl,13.89,0.01523,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/bf16/analog.json
+B,bf16,cd_adc7_w0.5,wikitext_token_ppl,16.2,0.4325,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/bf16/analog.json
+B,bf16,cd_adc6_w0.5,wikitext_token_ppl,34.36,1.912,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/bf16/analog.json
+B,bf16,cd_adc5_w0.5,wikitext_token_ppl,784.9,9.695,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/bf16/analog.json
+B,bf16,cd_adc7_w0.1,wikitext_token_ppl,15.72,0.08326,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/bf16/analog.json
+B,bf16,cd_adc7_w0.02,wikitext_token_ppl,15.77,0.1337,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/bf16/analog.json
 B,fp8_block,digital,wikitext_token_ppl,12.56,0,1,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
 B,fp8_block,ideal,wikitext_token_ppl,12.56,0,1,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
 B,fp8_block,pcm_1s,wikitext_token_ppl,22.34,0.1325,3,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
@@ -63,6 +83,16 @@ B,fp8_block,pcm_1y,wikitext_token_ppl,241,33.69,3,ppl,16384 tokens,,results/aihw
 B,fp8_block,cd_adc6,wikitext_token_ppl,35.11,0.6704,3,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
 B,fp8_block,cd_adc8,wikitext_token_ppl,13.72,0.02587,3,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
 B,fp8_block,cd_adc10,wikitext_token_ppl,12.66,0.03222,3,ppl,16384 tokens,,results/aihwkit/fp8_block/analog.json
+B,fp8_block,cd_adc8_w0.2,wikitext_token_ppl,13.72,0.02798,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/fp8_block/analog.json
+B,fp8_block,cd_adc7_w0.2,wikitext_token_ppl,16.05,0.01258,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/fp8_block/analog.json
+B,fp8_block,cd_adc6_w0.2,wikitext_token_ppl,33.48,2.998,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/fp8_block/analog.json
+B,fp8_block,cd_adc5_w0.2,wikitext_token_ppl,765.8,17.18,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/fp8_block/analog.json
+B,fp8_block,cd_adc8_w0.5,wikitext_token_ppl,13.93,0.02294,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/fp8_block/analog.json
+B,fp8_block,cd_adc7_w0.5,wikitext_token_ppl,16.44,0.4554,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/fp8_block/analog.json
+B,fp8_block,cd_adc6_w0.5,wikitext_token_ppl,35.97,2.926,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/fp8_block/analog.json
+B,fp8_block,cd_adc5_w0.5,wikitext_token_ppl,797.7,6.992,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/fp8_block/analog.json
+B,fp8_block,cd_adc7_w0.1,wikitext_token_ppl,16,0.0818,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/fp8_block/analog.json
+B,fp8_block,cd_adc7_w0.02,wikitext_token_ppl,16.04,0.01744,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/fp8_block/analog.json
 B,rtn_int8,digital,wikitext_token_ppl,12.5,0,1,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
 B,rtn_int8,ideal,wikitext_token_ppl,12.5,0,1,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
 B,rtn_int8,pcm_1s,wikitext_token_ppl,22.01,0.09639,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
@@ -71,6 +101,16 @@ B,rtn_int8,pcm_1y,wikitext_token_ppl,229.2,28.64,3,ppl,16384 tokens,,results/aih
 B,rtn_int8,cd_adc6,wikitext_token_ppl,33.81,0.4797,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
 B,rtn_int8,cd_adc8,wikitext_token_ppl,13.54,0.04982,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
 B,rtn_int8,cd_adc10,wikitext_token_ppl,12.61,0.02634,3,ppl,16384 tokens,,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,cd_adc8_w0.2,wikitext_token_ppl,13.58,0.00248,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,cd_adc7_w0.2,wikitext_token_ppl,15.79,0.006496,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,cd_adc6_w0.2,wikitext_token_ppl,32.89,2.124,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,cd_adc5_w0.2,wikitext_token_ppl,742.1,13.57,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,cd_adc8_w0.5,wikitext_token_ppl,13.81,0.002422,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,cd_adc7_w0.5,wikitext_token_ppl,16.31,0.1239,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,cd_adc6_w0.5,wikitext_token_ppl,33.64,1.468,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,cd_adc5_w0.5,wikitext_token_ppl,749.8,5.048,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,cd_adc7_w0.1,wikitext_token_ppl,15.78,0.08208,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_int8/analog.json
+B,rtn_int8,cd_adc7_w0.02,wikitext_token_ppl,15.74,0.0141,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_int8/analog.json
 B,rtn_w4,digital,wikitext_token_ppl,16.24,0,1,ppl,16384 tokens,6767148,results/aihwkit/rtn_w4/analog.json
 B,rtn_w4,ideal,wikitext_token_ppl,16.24,0,1,ppl,16384 tokens,6767148,results/aihwkit/rtn_w4/analog.json
 B,rtn_w4,pcm_1s,wikitext_token_ppl,37.65,1.786,3,ppl,16384 tokens,74ce75a,results/aihwkit/rtn_w4/analog.json
@@ -79,6 +119,12 @@ B,rtn_w4,pcm_1y,wikitext_token_ppl,434.8,34.87,3,ppl,16384 tokens,74ce75a,result
 B,rtn_w4,cd_adc6,wikitext_token_ppl,56.16,0.4949,3,ppl,16384 tokens,74ce75a,results/aihwkit/rtn_w4/analog.json
 B,rtn_w4,cd_adc8,wikitext_token_ppl,17.37,0.0405,3,ppl,16384 tokens,74ce75a,results/aihwkit/rtn_w4/analog.json
 B,rtn_w4,cd_adc10,wikitext_token_ppl,16.41,0.0471,3,ppl,16384 tokens,74ce75a,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,cd_adc8_w0.2,wikitext_token_ppl,17.4,0.0147,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,cd_adc7_w0.2,wikitext_token_ppl,18.79,0.03013,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,cd_adc6_w0.2,wikitext_token_ppl,57.28,1.166,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,cd_adc5_w0.2,wikitext_token_ppl,1125,37.12,2,ppl,16384 tokens,dbb4ce9,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,cd_adc8_w0.5,wikitext_token_ppl,17.51,0.05745,2,ppl,16384 tokens,4417098,results/aihwkit/rtn_w4/analog.json
+B,rtn_w4,cd_adc7_w0.5,wikitext_token_ppl,19.4,0.1079,2,ppl,16384 tokens,4417098,results/aihwkit/rtn_w4/analog.json
 B-conductance,awq_w4,g_rel,mean,0.2346,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json
 B-conductance,awq_w4,g_rel,rms,0.3036,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json
 B-conductance,awq_w4,g_rel,frac_zero,0.1623,,973078528,,,6767148,results/aihwkit/awq_w4/conductance.json

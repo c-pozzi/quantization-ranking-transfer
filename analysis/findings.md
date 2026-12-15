@@ -42,8 +42,8 @@ one would expect.
 
 **Still to confirm:** step 3 rests on the depth analysis; the one-block-at-a-
 time sensitivity test (running) is the direct check that block 1 drives the
-damage. Step 4's boundary comes from the silicon-grounded charge-domain sweep
-(running; first points put it between 5 and 6 effective bits for BF16).
+damage. Step 4's boundary comes from the silicon-grounded charge-domain sweep:
+between 6 and 7 effective bits, with published chips at about 6.5.
 
 ## Headline findings (as of 2026-12-15)
 
@@ -63,7 +63,9 @@ damage. Step 4's boundary comes from the silicon-grounded charge-domain sweep
    point on, RTN W4 matches BF16 early and diverges fastest in the last blocks.
 6. **Under the charge-domain proxy, the ADC decides.** At 8 and 10 ADC bits the
    GPU ranking holds; at 6 bits it flips in favor of AWQ W4 (RTN W4 worst).
-   Published silicon sits at about 5–7.5 effective bits, i.e. at the boundary.
+   With silicon-grounded noise the boundary is between 6 and 7 effective bits,
+   and published chips sit at about 6.5, i.e. at the boundary. The per-weight
+   error level barely matters.
 7. **The 8-bit formats behave like BF16 under analog noise** in every setup.
 
 ## Track A: GPU (L4, vLLM 0.31)
@@ -253,8 +255,28 @@ MOM-capacitor mismatch data; Valavi JSSC'19 and Lee VLSI'21 abstracts only):
   gain/offset mismatch is systematic and not modeled; the real error scales
   with active weight bits, not with conductance.
 - Sweep `cd_adc{5,6,7,8}_w{0.2,0.5}` plus `cd_adc7_w{0.02,0.1}`, 2 seeds, all
-  formats (running). First points (BF16): 6 bits at S = 0.2 gives 34.1 (vs
-  33.8 at S = 0.1, so the ADC dominates); 5 bits collapses (742).
+  formats (`analog.json`; RTN W4 at S = 0.5 and 5–6 bits still running).
+  WikiText-2 token perplexity at the central weight noise (S = 0.2, about 0.5%
+  of full scale):
+
+  | | 8 bits | 7 bits | 6 bits | 5 bits |
+  |---|---|---|---|---|
+  | BF16 | 13.68 | 15.78 | 34.06 | 736 |
+  | RTN INT8 | 13.58 | 15.79 | 32.89 | 742 |
+  | AWQ W4 | 15.55 | 17.04 | **26.08** | 565 |
+  | FP8 block | 13.72 | 16.05 | 33.48 | 766 |
+  | RTN W4 | 17.40 | 18.79 | 57.28 | 1125 |
+
+  - **The weight noise barely matters; the ADC decides.** At 7 bits, S = 0.02
+    / 0.1 / 0.2 / 0.5 give BF16 15.77 / 15.72 / 15.78 / 16.20 (AWQ W4 17.00 /
+    16.98 / 17.04 / 17.66). The conclusion does not depend on the exact
+    per-weight error, which answers the feedback on grounding it.
+  - **The boundary is between 6 and 7 effective bits.** At ≥ 7 bits the GPU
+    ranking holds (RTN INT8 15.8 vs AWQ W4 17.0); at 6 it flips (AWQ W4 26.1
+    vs RTN INT8 32.9; RTN W4 worst at 57.3); at 5 every format collapses.
+  - **Published charge-domain chips sit at about 6.5 effective bits**, right
+    at that boundary: on real charge-domain hardware the GPU ranking cannot be
+    assumed to hold.
 
 ## Threats to validity
 
@@ -280,8 +302,8 @@ MOM-capacitor mismatch data; Valavi JSSC'19 and Lee VLSI'21 abstracts only):
 
 - Does the per-block sensitivity confirm that block 1 (massive activations)
   drives the PCM degradation, and that AWQ's advantage is concentrated there?
-- Where exactly is the charge-domain boundary at silicon-grounded noise, and
-  does AWQ W4 move it?
+- Per-column gain/offset mismatch (systematic, reported for CAP-RAM) is not in
+  the charge-domain proxy; does it move the 6–7-bit boundary?
 - Does the ranking flip persist with hardware-aware mapping of group scales?
 - Does Track C (EnCharge hardware) look like the charge-domain proxy at 8+ bits
   (GPU ranking holds) or like the 6-bit case?
