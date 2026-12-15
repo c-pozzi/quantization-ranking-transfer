@@ -169,6 +169,15 @@ def print_tables(rows):
             print(f"{ck:11s}" + "".join(f"{'{:.2f} ± {:.2f}'.format(x['value'], x['std']) if x else '':>15s}"
                                         for x in r))
 
+    sweep = sorted({r["setup"] for r in rows if r["track"] == "B" and re.match(r"cd_adc\d+_w", r["setup"])},
+                   key=lambda x: (float(x.split("_w")[1]), -int(re.match(r"cd_adc(\d+)", x)[1])))
+    if sweep:
+        print("\nCharge-domain sweep (cd_adc<bits>_w<weight-noise scale>), WikiText-2 token perplexity\n"
+              + f"{'':11s}" + "".join(f"{x.replace('cd_', ''):>14s}" for x in sweep))
+        for ck in cks("B"):
+            r = [get("B", ck, x, "wikitext_token_ppl") for x in sweep]
+            print(f"{ck:11s}" + "".join(f"{'{:.2f}'.format(v['value']) if v else '':>14s}" for v in r))
+
     cs = ["prog", "full_1s", "full_1d", "full_1y", "drift_1y"]
     if cks("B-conductance"):
         print("\nConductance use and weight-domain PCM error (rel. Frobenius)\n"

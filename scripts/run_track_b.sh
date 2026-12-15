@@ -4,6 +4,7 @@
 #   bash scripts/run_track_b.sh               # all checkpoints
 #   bash scripts/run_track_b.sh awq_w4        # one
 #   CONFIGS="pcm_prog pcm_drift_1d pcm_drift_1y pcm_io" bash scripts/run_track_b.sh   # ablations
+#   SEEDS=2 CONFIGS="cd_adc7_w0.2" bash scripts/run_track_b.sh   # charge-domain sweep point
 #   STATS=1 bash scripts/run_track_b.sh       # conductance stats only (no perplexity)
 #   OUTERR=1 bash scripts/run_track_b.sh      # activation-weighted PCM error per layer
 #   DEPTH=depth bash scripts/run_track_b.sh   # hidden-state divergence per block (PCM 1 day)
@@ -45,5 +46,5 @@ for name in ${NAMES[@]}; do
   echo "== track b $name ${CONFIGS:-}"
   tag=${CONFIGS:+_ablation}
   ../../.venv/bin/python eval_analog.py --model "../../${CKPT[$name]}" --name "$name" \
-    ${CONFIGS:+--configs $CONFIGS} 2>&1 | tee "../../logs/track_b_$name$tag.log"
+    ${CONFIGS:+--configs $CONFIGS} ${SEEDS:+--seeds $SEEDS} 2>&1 | tee "../../logs/track_b_$name$tag.log"
 done

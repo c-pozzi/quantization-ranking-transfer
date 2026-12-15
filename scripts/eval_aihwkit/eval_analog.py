@@ -6,6 +6,13 @@ Track B: WikiText-2 perplexity of one checkpoint under AIHWKit analog configs.
   pcm_1s/1d/1y   PCM preset, programmed then drifted to t (global drift compensation)
   cd_adc6/8/10   charge-domain proxy: no drift, low static weight error, N-bit ADC
 
+Charge-domain sweep (opt-in): cd_adc<B>_w<S> = N-bit ADC with weight-noise
+scale S (multiplier on PCM programming noise; cd_adc<B> means S = 0.1, about
+0.1-0.4% of full scale per weight). Published silicon (Jia ISSCC'21, CAP-RAM,
+PICO-RAM, MOM-cap mismatch data) puts per-weight error at about 0.05% / 0.5% /
+1.2% of full scale (low / central / high; S ~ 0.02 / 0.2 / 0.5) and the ADC at
+about 5-7.5 effective bits (ideal-ADC equivalent).
+
 Ablations (not in the default sweep; pass with --configs). One PCM error source
 each, everything else ideal, to see which one a format is robust to:
   pcm_prog       programming noise only (no read noise, drift, DAC/ADC/out noise)
@@ -25,6 +32,7 @@ so the programmed model fits on the GPU for evaluation.
 import argparse
 import gc
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -49,6 +57,17 @@ ABLATIONS = {  # name: (pcm_config kwargs, t_inference)
 }
 ALL_CONFIGS = ["digital", "ideal", *T_DRIFT, *ADC]
 NOISY = set(T_DRIFT) | set(ADC) | set(ABLATIONS)
+CD_SWEEP = re.compile(r"cd_adc(\d+)_w(\d+(?:\.\d+)?)$")
+
+
+def config_name(name):
+    if name in ALL_CONFIGS or name in ABLATIONS or CD_SWEEP.match(name):
+        return name
+    raise argparse.ArgumentTypeError(f"unknown config {name}")
+
+
+def is_noisy(name):
+    return name in NOISY or bool(CD_SWEEP.match(name))
 PROGRAM_ONLY_BUFFERS = ("reference_combined_weights", "programmed_weights",
                         "drift_noise_parameters", "drift_readout_tensor")
 
@@ -126,10 +145,12 @@ def build(path, cfg_name, seed, device):
     elif cfg_name in ABLATIONS:
         cfg = pcm_config(**ABLATIONS[cfg_name][0])
     else:
-        cfg = charge_domain_config(adc_bits=ADC[cfg_name])
+        m = CD_SWEEP.match(cfg_name)
+        cfg = (charge_domain_config(adc_bits=int(m[1]), weight_noise_scale=float(m[2])) if m
+               else charge_domain_config(adc_bits=ADC[cfg_name]))
     model = convert_to_analog(model, cfg, exclude_modules=["lm_head"], inplace=True).eval()
     model.to(device)
-    if cfg_name in NOISY:
+    if is_noisy(cfg_name):
         torch.manual_seed(seed)
         t = ABLATIONS[cfg_name][1] if cfg_name in ABLATIONS else T_DRIFT.get(cfg_name, 0.0)
         program_tilewise(model, t)
@@ -140,7 +161,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--name", required=True)
-    ap.add_argument("--configs", nargs="+", default=ALL_CONFIGS, choices=[*ALL_CONFIGS, *ABLATIONS])
+    ap.add_argument("--configs", nargs="+", default=ALL_CONFIGS, type=config_name)
     ap.add_argument("--seeds", type=int, default=3, help="noise realizations for noisy configs")
     ap.add_argument("--n_windows", type=int, default=32)
     ap.add_argument("--seq_len", type=int, default=512)
@@ -159,7 +180,7 @@ def main():
 
     for cfg_name in args.configs:
         runs = []
-        for seed in range(args.seeds if cfg_name in NOISY else 1):
+        for seed in range(args.seeds if is_noisy(cfg_name) else 1):
             t0 = time.perf_counter()
             model = build(args.model, cfg_name, seed, args.device)
             t_build = time.perf_counter() - t0
