@@ -101,15 +101,12 @@ def expand_tiles(a, shape, tile=TILE):
     return a.repeat_interleave(tile, 0)[:out].repeat_interleave(tile, 1)[:, :inp]
 
 
-def pcm_errors(wn, amax, w, seed):
-    """Weight-domain PCM error for one layer. Returns squared-error sums
-    (original units) per setup, so the caller can aggregate across layers."""
+def pcm_noisy_weights(wn, amax, seed, drift_only_setups=True):
+    """Yield (setup, noisy weight in original units) for one layer, through the
+    same PCMLikeNoiseModel calls AIHWKit uses, with per-tile global drift
+    compensation against the just-programmed baseline."""
     full = PCMLikeNoiseModel()
     drift_only = PCMLikeNoiseModel(prog_noise_scale=0.0, read_noise_scale=0.0)
-    out = {}
-
-    def sq_err(wn_noisy):
-        return (tile_denormalize(wn_noisy, amax) - w).pow(2).sum().item()
 
     def compensated(model, w_prog, nu, t):
         w_t = model.apply_drift_noise(w_prog, nu, t)
@@ -118,15 +115,21 @@ def pcm_errors(wn, amax, w, seed):
 
     torch.manual_seed(seed)
     w_prog, nu = full.apply_programming_noise(wn)
-    out["prog"] = sq_err(w_prog)
+    yield "prog", tile_denormalize(w_prog, amax)
     for tag, t in TIMES.items():
-        out[f"full_{tag}"] = sq_err(compensated(full, w_prog, nu, t))
-
+        yield f"full_{tag}", tile_denormalize(compensated(full, w_prog, nu, t), amax)
+    if not drift_only_setups:
+        return
     torch.manual_seed(seed)
     w_prog0, nu0 = drift_only.apply_programming_noise(wn)    # == wn, but samples nu
     for tag, t in TIMES.items():
-        out[f"drift_{tag}"] = sq_err(compensated(drift_only, w_prog0, nu0, t))
-    return out
+        yield f"drift_{tag}", tile_denormalize(compensated(drift_only, w_prog0, nu0, t), amax)
+
+
+def pcm_errors(wn, amax, w, seed):
+    """Weight-domain PCM error for one layer. Returns squared-error sums
+    (original units) per setup, so the caller can aggregate across layers."""
+    return {k: (wq - w).pow(2).sum().item() for k, wq in pcm_noisy_weights(wn, amax, seed)}
 
 
 def main():
