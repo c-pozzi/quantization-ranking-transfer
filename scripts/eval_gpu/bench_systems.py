@@ -10,7 +10,10 @@ Track A systems metrics for one checkpoint, served with vLLM (offline engine).
                the preallocated KV cache, so it mostly reflects
                gpu_memory_utilization)
 
-Prompts are random token ids so every format sees identical work.
+Prompts are random token ids so every format sees identical work. Prefix
+caching is disabled. Results before commit 92b4185 (systems.json) ran with
+vLLM's default prefix caching: their throughput is a first-time run and is
+valid, but TTFT was measured on already-cached prompts (prefill skipped).
 
 Repeats (for mean ± std): --runs repeats the throughput measurement inside one
 engine; latency keeps every repetition (the reported value stays the median).
@@ -110,8 +113,12 @@ def main():
     logging.getLogger("vllm").addHandler(cap)
 
     t0 = time.perf_counter()
+    # Prefix caching off: the throughput repeats and the latency runs reuse the
+    # same prompts, and a cached 512-token prefix would skip prefill (it
+    # doubled throughput on repeats and hid prefill from TTFT).
     llm = LLM(model=args.model, max_model_len=args.input_len + args.output_len + 64,
-              gpu_memory_utilization=args.gpu_memory_utilization, seed=args.seed)
+              gpu_memory_utilization=args.gpu_memory_utilization, seed=args.seed,
+              enable_prefix_caching=False)
     load_s = time.perf_counter() - t0
     vocab = llm.get_tokenizer().vocab_size
 
