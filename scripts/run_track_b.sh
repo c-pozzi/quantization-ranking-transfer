@@ -28,6 +28,7 @@ for name in ${NAMES[@]}; do
   if [[ -n "${DEPTH:-}" ]]; then
     echo "== depth analysis $name $DEPTH"
     ../../.venv/bin/python depth_analysis.py --model "../../${CKPT[$name]}" --name "$name" --mode "$DEPTH" \
+      ${SEEDS:+--seeds $SEEDS} \
       2>&1 | tee "../../logs/depth_${DEPTH}_$name.log"
     continue
   fi
