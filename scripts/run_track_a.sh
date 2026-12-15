@@ -28,6 +28,18 @@ declare -A QSCRIPT=(
 )
 
 NAMES=("${@:-bf16 rtn_int8 awq_w4 fp8_block}")
+# SYSTEMS_REPEATS=N: only the systems benchmark, N fresh launches per format,
+# 5 throughput runs each (results/gpu/<name>/systems_r<k>.json)
+if [[ -n "${SYSTEMS_REPEATS:-}" ]]; then
+  for k in $(seq 1 "$SYSTEMS_REPEATS"); do
+    for name in ${NAMES[@]}; do
+      echo "== systems $name launch $k"
+      $PY scripts/eval_gpu/bench_systems.py --model "${CKPT[$name]}" --name "$name" --runs 5 --tag "r$k" \
+        2>&1 | tee "logs/systems_${name}_r$k.log"
+    done
+  done
+  exit 0
+fi
 for name in ${NAMES[@]}; do
   ckpt=${CKPT[$name]}
   if [[ -n "${QSCRIPT[$name]:-}" && ! -f "$ckpt/config.json" ]]; then

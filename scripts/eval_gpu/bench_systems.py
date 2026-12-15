@@ -11,6 +11,12 @@ Track A systems metrics for one checkpoint, served with vLLM (offline engine).
                gpu_memory_utilization)
 
 Prompts are random token ids so every format sees identical work.
+
+Repeats (for mean ± std): --runs repeats the throughput measurement inside one
+engine; latency keeps every repetition (the reported value stays the median).
+Run the script several times with --tag to also capture launch-to-launch
+variance; each launch writes systems_<tag>.json, and
+analysis/collect_results.py pools all repeats into mean ± std.
 """
 import argparse
 import json
@@ -67,7 +73,8 @@ def latency(llm, prompts, out_len, reps):
     tn = [timed_generate(llm, prompts, out_len)[0] for _ in range(reps)]
     ttft, e2e = float(np.median(t1)), float(np.median(tn))
     return {"batch_size": len(prompts), "ttft_s": ttft, "e2e_s": e2e,
-            "tpot_ms": 1e3 * (e2e - ttft) / (out_len - 1)}
+            "tpot_ms": 1e3 * (e2e - ttft) / (out_len - 1),
+            "ttft_s_reps": t1, "e2e_s_reps": tn}
 
 
 def gpu_mem_used_mib():
@@ -95,6 +102,8 @@ def main():
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--gpu_memory_utilization", type=float, default=0.85)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--runs", type=int, default=1, help="throughput repeats in this engine")
+    ap.add_argument("--tag", default="", help="write systems_<tag>.json (repeat launches)")
     args = ap.parse_args()
 
     cap = _LoadMemCapture()
@@ -110,12 +119,14 @@ def main():
     timed_generate(llm, make_prompts(8, args.input_len, vocab, args.seed + 1), 16)
 
     prompts = make_prompts(args.num_requests, args.input_len, vocab, args.seed)
-    dt, n_out = timed_generate(llm, prompts, args.output_len)
+    runs = [timed_generate(llm, prompts, args.output_len) for _ in range(args.runs)]
+    dt, n_out = runs[0]
     throughput = {
         "num_requests": args.num_requests, "input_len": args.input_len, "output_len": args.output_len,
         "elapsed_s": dt, "requests_per_s": args.num_requests / dt,
         "output_tokens_per_s": n_out / dt,
         "total_tokens_per_s": (n_out + args.num_requests * args.input_len) / dt,
+        "output_tokens_per_s_runs": [n / t for t, n in runs],
     }
 
     lat = [latency(llm, prompts[:bs], args.output_len, args.reps) for bs in (1, args.loaded_batch)]
@@ -133,7 +144,7 @@ def main():
         "throughput": throughput,
         "latency": lat,
     }
-    out = Path(args.out_dir) / args.name / "systems.json"
+    out = Path(args.out_dir) / args.name / (f"systems_{args.tag}.json" if args.tag else "systems.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=2))
     print(json.dumps(res, indent=2))

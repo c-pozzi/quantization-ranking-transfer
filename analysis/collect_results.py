@@ -16,6 +16,8 @@ import glob
 import gzip
 import json
 import re
+
+import numpy as np
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +64,24 @@ def track_a(rows):
         add(f"tpot_bs{lb['batch_size']}_ms", lb["tpot_ms"], "ms")
         add("ttft_bs1_ms", 1e3 * l1["ttft_s"], "ms")
         add("gemm_kernel", "", "", kernel)
+
+        # repeat launches (systems_r<k>.json): pooled mean ± std over every repeat
+        reps = [json.loads(f.read_text()) for f in sorted(sys_json.parent.glob("systems_r*.json"))]
+        if reps:
+            def pooled(metric, vals, unit, note):
+                v = np.array(vals, dtype=float)
+                rows.append(dict(track="A", checkpoint=ck, setup="vllm_l4_repeats", metric=metric,
+                                 value=v.mean(), std=v.std(ddof=1) if len(v) > 1 else 0.0, n=len(v),
+                                 unit=unit, note=note, commit=commit_of(reps[0].get("provenance")),
+                                 source=rel(sys_json.parent / "systems_r*.json")))
+            note = f"{len(reps)} launches; std over all repeats"
+            pooled("output_tok_per_s", [x for r in reps for x in r["throughput"]["output_tokens_per_s_runs"]],
+                   "tok/s", note)
+            for li, tag in ((0, "bs1"), (1, f"bs{reps[0]['latency'][1]['batch_size']}")):
+                tp = [1e3 * (e - r["latency"][li]["ttft_s"]) / (r["throughput"]["output_len"] - 1)
+                      for r in reps for e in r["latency"][li]["e2e_s_reps"]]
+                pooled(f"tpot_{tag}_ms", tp, "ms", note + "; each e2e rep minus that launch's median TTFT")
+            pooled("ttft_bs1_ms", [1e3 * t for r in reps for t in r["latency"][0]["ttft_s_reps"]], "ms", note)
 
         files = sorted(glob.glob(str(sys_json.parent / "lm_eval/**/results_*.json"), recursive=True))
         if files:

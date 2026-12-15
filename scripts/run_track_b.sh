@@ -6,6 +6,8 @@
 #   CONFIGS="pcm_prog pcm_drift_1d pcm_drift_1y pcm_io" bash scripts/run_track_b.sh   # ablations
 #   STATS=1 bash scripts/run_track_b.sh       # conductance stats only (no perplexity)
 #   OUTERR=1 bash scripts/run_track_b.sh      # activation-weighted PCM error per layer
+#   DEPTH=depth bash scripts/run_track_b.sh   # hidden-state divergence per block (PCM 1 day)
+#   DEPTH=blocks bash scripts/run_track_b.sh  # one analog block at a time (PCM 1 day)
 # Results merge into results/aihwkit/<name>/analog.json (existing configs are kept).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,6 +24,12 @@ declare -A CKPT=(
 NAMES=("${@:-bf16 rtn_int8 awq_w4 fp8_block rtn_w4}")
 cd scripts/eval_aihwkit
 for name in ${NAMES[@]}; do
+  if [[ -n "${DEPTH:-}" ]]; then
+    echo "== depth analysis $name $DEPTH"
+    ../../.venv/bin/python depth_analysis.py --model "../../${CKPT[$name]}" --name "$name" --mode "$DEPTH" \
+      2>&1 | tee "../../logs/depth_${DEPTH}_$name.log"
+    continue
+  fi
   if [[ -n "${OUTERR:-}" ]]; then
     echo "== output error $name"
     ../../.venv/bin/python output_error.py --model "../../${CKPT[$name]}" --name "$name" \
