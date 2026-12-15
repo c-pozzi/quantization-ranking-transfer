@@ -6,6 +6,7 @@ Collect every result JSON into one long-format table: results/summary.csv
                weight memory and GEMM kernel parsed from logs/systems_<ckpt>.log
                (or results/logs/systems_<ckpt>.log.gz)
   Track B      results/aihwkit/<ckpt>/analog.json
+               results/aihwkit/<ckpt>/conductance.json (g_rel stats, weight-domain PCM error)
   Validation   results/aihwkit/mapping_validation.json (mean over layers)
 
 Run from anywhere: python analysis/collect_results.py
@@ -82,6 +83,18 @@ def track_b(rows):
                              source=rel(f)))
 
 
+def conductance(rows):
+    for f in sorted(RES.glob("aihwkit/*/conductance.json")):
+        d = json.loads(f.read_text())
+        common = dict(track="B-conductance", checkpoint=f.parent.name,
+                      commit=commit_of(d.get("provenance")), source=rel(f))
+        for metric, v in d["g_rel"].items():
+            rows.append(dict(common, setup="g_rel", metric=metric, value=v, n=d["n_weights"]))
+        for setup, v in d.get("pcm_weight_rel_err", {}).items():
+            rows.append(dict(common, setup=setup, metric="weight_rel_err", value=v["mean"], std=v["std"],
+                             n=len(v["runs"]), note="weight domain, no DAC/ADC"))
+
+
 def validation(rows):
     f = RES / "aihwkit/mapping_validation.json"
     if not f.exists():
@@ -127,11 +140,31 @@ def print_tables(rows):
             line += f"{cell:>15s}"
         print(line)
 
+    abl = ["pcm_prog", "pcm_drift_1d", "pcm_drift_1y", "pcm_io"]
+    if any(get("B", ck, s, "wikitext_token_ppl") for ck in cks("B") for s in abl):
+        print("\nTrack B ablations (one PCM error source each)\n"
+              + f"{'':11s}" + "".join(f"{s:>15s}" for s in abl))
+        for ck in cks("B"):
+            r = [get("B", ck, s, "wikitext_token_ppl") for s in abl]
+            print(f"{ck:11s}" + "".join(f"{'{:.2f} ± {:.2f}'.format(x['value'], x['std']) if x else '':>15s}"
+                                        for x in r))
+
+    cs = ["prog", "full_1s", "full_1d", "full_1y", "drift_1y"]
+    if cks("B-conductance"):
+        print("\nConductance use and weight-domain PCM error (rel. Frobenius)\n"
+              + f"{'':11s}{'mean g':>8s}{'<0.2':>7s}{'zero':>7s}" + "".join(f"{s:>10s}" for s in cs))
+        for ck in cks("B-conductance"):
+            g = lambda m: get("B-conductance", ck, "g_rel", m)["value"]
+            e = [get("B-conductance", ck, s, "weight_rel_err") for s in cs]
+            print(f"{ck:11s}{g('mean'):8.3f}{g('frac_below_0.2'):7.2f}{g('frac_zero'):7.2f}"
+                  + "".join(f"{x['value'] if x else float('nan'):10.4f}" for x in e))
+
 
 def main():
     rows = []
     track_a(rows)
     track_b(rows)
+    conductance(rows)
     validation(rows)
     out = RES / "summary.csv"
     with open(out, "w", newline="") as f:

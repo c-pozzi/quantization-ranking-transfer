@@ -6,6 +6,13 @@ Track B: WikiText-2 perplexity of one checkpoint under AIHWKit analog configs.
   pcm_1s/1d/1y   PCM preset, programmed then drifted to t (global drift compensation)
   cd_adc6/8/10   charge-domain proxy: no drift, low static weight error, N-bit ADC
 
+Ablations (not in the default sweep; pass with --configs). One PCM error source
+each, everything else ideal, to see which one a format is robust to:
+  pcm_prog       programming noise only (no read noise, drift, DAC/ADC/out noise)
+  pcm_drift_1d   drift only, at 1 day, with global drift compensation
+  pcm_drift_1y   drift only, at 1 year, with global drift compensation
+  pcm_io         PCM periphery only: 7-bit DAC, 9-bit ADC, output noise 0.04
+
 Quantized checkpoints are loaded decompressed (dense dequantized weights), so
 the tiles receive exactly the values on each format's grid; see
 validate_mapping.py for what the per-row tile scaling does to them. Activation
@@ -34,8 +41,14 @@ from provenance import provenance  # noqa: E402
 
 T_DRIFT = {"pcm_1s": 1.0, "pcm_1d": 86400.0, "pcm_1y": 3.15e7}
 ADC = {"cd_adc6": 6, "cd_adc8": 8, "cd_adc10": 10}
+ABLATIONS = {  # name: (pcm_config kwargs, t_inference)
+    "pcm_prog": (dict(read_noise=False, drift=False, io_noise=False), 0.0),
+    "pcm_drift_1d": (dict(prog_noise=False, read_noise=False, io_noise=False), 86400.0),
+    "pcm_drift_1y": (dict(prog_noise=False, read_noise=False, io_noise=False), 3.15e7),
+    "pcm_io": (dict(prog_noise=False, read_noise=False, drift=False), 0.0),
+}
 ALL_CONFIGS = ["digital", "ideal", *T_DRIFT, *ADC]
-NOISY = set(T_DRIFT) | set(ADC)
+NOISY = set(T_DRIFT) | set(ADC) | set(ABLATIONS)
 PROGRAM_ONLY_BUFFERS = ("reference_combined_weights", "programmed_weights",
                         "drift_noise_parameters", "drift_readout_tensor")
 
@@ -110,13 +123,16 @@ def build(path, cfg_name, seed, device):
         cfg = ideal_config()
     elif cfg_name in T_DRIFT:
         cfg = pcm_config()
+    elif cfg_name in ABLATIONS:
+        cfg = pcm_config(**ABLATIONS[cfg_name][0])
     else:
         cfg = charge_domain_config(adc_bits=ADC[cfg_name])
     model = convert_to_analog(model, cfg, exclude_modules=["lm_head"], inplace=True).eval()
     model.to(device)
     if cfg_name in NOISY:
         torch.manual_seed(seed)
-        program_tilewise(model, T_DRIFT.get(cfg_name, 0.0))
+        t = ABLATIONS[cfg_name][1] if cfg_name in ABLATIONS else T_DRIFT.get(cfg_name, 0.0)
+        program_tilewise(model, t)
     return model
 
 
@@ -124,7 +140,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--name", required=True)
-    ap.add_argument("--configs", nargs="+", default=ALL_CONFIGS, choices=ALL_CONFIGS)
+    ap.add_argument("--configs", nargs="+", default=ALL_CONFIGS, choices=[*ALL_CONFIGS, *ABLATIONS])
     ap.add_argument("--seeds", type=int, default=3, help="noise realizations for noisy configs")
     ap.add_argument("--n_windows", type=int, default=32)
     ap.add_argument("--seq_len", type=int, default=512)

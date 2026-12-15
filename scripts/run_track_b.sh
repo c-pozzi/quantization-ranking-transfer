@@ -3,6 +3,9 @@
 # each checkpoint. Run from the project root.
 #   bash scripts/run_track_b.sh               # all checkpoints
 #   bash scripts/run_track_b.sh awq_w4        # one
+#   CONFIGS="pcm_prog pcm_drift_1d pcm_drift_1y pcm_io" bash scripts/run_track_b.sh   # ablations
+#   STATS=1 bash scripts/run_track_b.sh       # conductance stats only (no perplexity)
+# Results merge into results/aihwkit/<name>/analog.json (existing configs are kept).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p logs
@@ -18,7 +21,14 @@ declare -A CKPT=(
 NAMES=("${@:-bf16 rtn_int8 awq_w4 fp8_block rtn_w4}")
 cd scripts/eval_aihwkit
 for name in ${NAMES[@]}; do
-  echo "== track b $name"
+  if [[ -n "${STATS:-}" ]]; then
+    echo "== conductance stats $name"
+    ../../.venv/bin/python conductance_stats.py --model "../../${CKPT[$name]}" --name "$name" \
+      2>&1 | tee "../../logs/conductance_$name.log"
+    continue
+  fi
+  echo "== track b $name ${CONFIGS:-}"
+  tag=${CONFIGS:+_ablation}
   ../../.venv/bin/python eval_analog.py --model "../../${CKPT[$name]}" --name "$name" \
-    2>&1 | tee "../../logs/track_b_$name.log"
+    ${CONFIGS:+--configs $CONFIGS} 2>&1 | tee "../../logs/track_b_$name$tag.log"
 done

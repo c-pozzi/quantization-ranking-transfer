@@ -87,6 +87,10 @@ BF16 from commit `14931ba`, quantized checkpoints from `8964db6` (no provenance
 block in these files; later runs record it).
 
 Interpretation:
+- **The GPU ranking (INT8 ≈ FP8 > AWQ) reverses under drift, and the order
+  between the two 8-bit formats carries no information.** That's the core
+  "doesn't transfer" finding, and it's solid: the gaps are far larger than the
+  seed noise.
 - **Ideal = digital for every format**, so all degradation is from the modeled
   device and periphery, not from the conversion.
 - **PCM drift is the dominant error**, and it grows with time even with global
@@ -96,6 +100,30 @@ Interpretation:
   2.3 at 1 day).
 - **The charge-domain proxy is benign down to 8 ADC bits** (BF16 +0.9% at 10
   bits, +9% at 8 bits) and breaks at 6 bits (2.7×).
+
+Degradation relative to each format's own digital perplexity:
+
+| | PCM 1 s | PCM 1 day | PCM 1 year |
+|---|---|---|---|
+| BF16 | 1.76× | 3.77× | 18.4× |
+| RTN INT8 | 1.76× | 3.78× | 18.3× |
+| FP8 block | 1.78× | 3.85× | 19.2× |
+| AWQ W4 | 1.42× | 1.77× | 3.11× |
+
+- **The 8-bit formats are erased by programming.** PCM programming noise moves
+  83% of INT8 weights to another grid level, so on the device INT8 and FP8 are
+  BF16 plus noise; their identical degradation follows.
+- **AWQ W4 differs in kind, not degree**: it degrades less already at 1 s
+  (before drift matters much), the gap widens with time, and its seed spread is
+  ~8× smaller.
+- **In absolute terms every format is degraded** (+40–80% ppl at 1 s; the best
+  1-day result, 26.5, is ~2× GPU BF16). The flip is a ranking among degraded
+  options for post-training formats, not a claim that PCM is usable without
+  hardware-aware training or recalibration.
+- **Open puzzle**: the mapping validation (stand-in quantizers, 6 layers) found
+  ~5% output error for every format under programming noise, yet AWQ is
+  already better at 1 s. Either the real AWQ checkpoint differs from the
+  stand-in, or the advantage comes from error accumulation across layers.
 
 Hypotheses for AWQ's robustness (to test):
 - **(a) 4-bit grid.** The W4 weight distribution (more mass at the group
@@ -107,6 +135,26 @@ Hypotheses for AWQ's robustness (to test):
   AIHWKit's PCM model the drift exponent decreases with target conductance, so
   weights mapped higher drift less. Test: RTN W4 vs AWQ W4, and the
   per-row conductance histograms of both.
+- **Unifying mechanism: conductance use.** Each tile row's abs-max is mapped to
+  g_max, so a weight's conductance is g_rel = |w| / row-max. Every
+  PCMLikeNoiseModel error source is worst at small g_rel: programming noise is
+  nearly constant in µS (so relatively larger), the drift exponent's mean rises
+  below g_rel ≈ 0.2 and its spread (what global compensation cannot undo) rises
+  below ≈ 0.33, and read noise scales as g_rel^-0.65. Heavy-tailed weights put
+  most mass near zero conductance. Whatever raises the typical g_rel (grid
+  shape, AWQ scaling) should make a format robust; (a) and (b) are two ways to
+  do it. Test: `scripts/eval_aihwkit/conductance_stats.py` (g_rel histograms
+  and a weight-domain PCM error per checkpoint, no tiles). If its error ranks
+  the formats like the perplexity does, the weight distribution explains the
+  result.
+  - Synthetic preview (Student-t weights, 2048×2048, 1 seed): INT8 rowwise is
+    identical to full precision (rel. error 0.243 at 1 day), a plain W4 g128
+    grid barely helps (0.232), a Gaussian matrix with the same std is much
+    better (0.153). If the real RTN W4 checkpoint behaves like this, AWQ's
+    scaling, not the grid, is the cause. To be confirmed on real weights.
+- **Which error source?** Ablations in `eval_analog.py` (`pcm_prog`,
+  `pcm_drift_1d`, `pcm_drift_1y`, `pcm_io`) turn on one PCM error source at a
+  time.
 
 ## Threats to validity
 
@@ -138,3 +186,7 @@ Hypotheses for AWQ's robustness (to test):
   on CPU). Track B done for BF16, RTN INT8, AWQ W4: ranking flips under PCM and
   at a 6-bit ADC. FP8 behaves like INT8/BF16. RTN W4 skipped for time; it is
   the control that explains AWQ's robustness, so it runs next session.
+- **2026-12-15**: Interpretation of the PCM results (relative degradation,
+  conductance-use mechanism). Added `conductance_stats.py` (g_rel histograms,
+  weight-domain PCM error) and single-source PCM ablation configs; not yet run
+  on the real checkpoints.
