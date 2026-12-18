@@ -38,6 +38,4 @@ Gzipped logs of every run, named `<experiment>_<format>.log.gz`.
 
 ## Not here
 
-- **`encharge/`** is reserved for Track C (EnCharge hardware). Only
-  normalized ratios may go there; absolute values and hardware specs stay out.
 - Model checkpoints are not included (see the main README).

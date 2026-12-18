@@ -36,8 +36,7 @@ Thumbs.db
 # Results data (keep CSVs and JSONs, ignore large logs)
 results/**/*.log
 
-# EnCharge AI confidential — never commit absolute values or hardware specs
-# Only normalized ratios in results/encharge/
+# EnCharge AI confidential: never commit absolute values or hardware specs
 .logits_*.pt
 /logs/
 CODE_VERSION
