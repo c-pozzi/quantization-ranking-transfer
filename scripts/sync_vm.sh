@@ -2,10 +2,10 @@
 # Sync between the local repo (source of truth) and the GCP VM.
 #   bash scripts/sync_vm.sh push   # code/configs -> VM (+ CODE_VERSION for provenance)
 #   bash scripts/sync_vm.sh pull   # VM results/ and logs/ -> local; logs gzipped into results/logs/
-# Requires the "sllm-l4" Host entry in ~/.ssh/config (IAP tunnel).
+# Requires the "sllm-l4" (or $VM) Host entry in ~/.ssh/config (IAP tunnel).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-REMOTE=sllm-l4:finalProject/
+REMOTE=${VM:-sllm-l4}:finalProject/   # VM=sllm-l4-b for the copy in another zone
 
 case "${1:-}" in
   push)

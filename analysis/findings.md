@@ -8,7 +8,7 @@ Model: Llama-3.2-1B. Formats: RTN INT8 (per-channel, W8A16), AWQ W4 (group 128,
 W4A16), FP8 block (128×128 weight blocks, dynamic per-group FP8 activations),
 BF16 reference, RTN W4 (group 128) as the AWQ control.
 
-## The story (as of 2026-12-15)
+## The story (as of 2026-12-18)
 
 **In one sentence:** the ranking of quantization formats measured on a GPU says
 nothing about which format survives analog hardware, and what decides that
@@ -26,10 +26,12 @@ robustness is not the bit width but how the format treats activations.
 3. **The explanation.** The damage is set in the first blocks: the hidden-state
    error jumps in block 1 (0-indexed), where Llama forms its massive activations
    (the residual norm grows ~14×), then stays flat, and the analog noise there
-   carries through to the output. AWQ's scaling, designed to protect salient
-   channels from rounding, also protects that point from device noise (0.37 vs
-   0.42 error after block 1, 0.53 vs 0.74 at the output). Nobody designed it
-   for that.
+   carries through to the output. Inside block 1 it is one layer: down_proj,
+   which writes the massive activations. AWQ's per-channel scaling of
+   down_proj, designed to protect salient channels from rounding, also
+   protects that layer from device noise, and it does so on its own: BF16
+   with only AWQ's down_proj scales folded in (no 4-bit rounding) is as
+   robust as AWQ W4. Nobody designed it for that.
 4. **The practical consequence.** If the hardware has drift or ADCs with few
    effective bits, which is what published charge-domain silicon shows (about
    5–7.5 effective bits), formats must be evaluated on that hardware, and
@@ -40,13 +42,15 @@ robustness is not the bit width but how the format treats activations.
 unintentionally, the best defense against analog noise, and not for the reason
 one would expect.
 
-**Evidence status:** step 3 is confirmed by the one-block-at-a-time test:
-making only block 1 analog raises BF16 perplexity 1.70× and RTN W4 2.06×, but
-AWQ W4 only 1.05×; every other block costs 1.01–1.06× for every format. Step
+**Evidence status:** step 3 is confirmed by the one-block-at-a-time test
+(only block 1 analog: BF16 1.61×, RTN W4 1.94×, AWQ W4 1.05×, 3 seeds; every
+other block 1.01–1.06×), by the one-sublayer test (down_proj alone: BF16
+1.53×, RTN W4 1.80×, AWQ W4 1.03×; the other sublayers ≤ 1.01×) and by the
+scaling-only test (BF16 + AWQ's down_proj scales: 1.04×). Step
 4's boundary comes from the silicon-grounded charge-domain sweep: between 6 and
 7 effective bits, with published chips at about 6.5.
 
-## Headline findings (as of 2026-12-15)
+## Headline findings (as of 2026-12-18)
 
 1. **On the GPU, the 8-bit formats are near-lossless and AWQ W4 is the fastest.**
    RTN INT8 and FP8 stay within 0.6% of BF16 perplexity; AWQ W4 loses 18%
@@ -61,15 +65,20 @@ AWQ W4 only 1.05×; every other block costs 1.01–1.06× for every format. Step
    format within ~5% (RTN W4 is even the lowest).
 5. **One block decides.** Hidden-state divergence jumps in block 1 (where
    massive activations form) and stays flat after. With only one block analog,
-   block 1 alone costs BF16 1.70× and RTN W4 2.06× perplexity but AWQ W4 only
-   1.05×; every other block costs 1.01–1.06× for every format. AWQ's whole
-   advantage sits in that block.
+   block 1 alone costs BF16 1.61× and RTN W4 1.94× perplexity but AWQ W4 only
+   1.05× (3 seeds); every other block costs 1.01–1.06× for every format. AWQ's
+   whole advantage sits in that block, and within it in down_proj.
 6. **Under the charge-domain proxy, the ADC decides.** At 8 and 10 ADC bits the
    GPU ranking holds; at 6 bits it flips in favor of AWQ W4 (RTN W4 worst).
    With silicon-grounded noise the boundary is between 6 and 7 effective bits,
    and published chips sit at about 6.5, i.e. at the boundary. The per-weight
    error level barely matters.
 7. **The 8-bit formats behave like BF16 under analog noise** in every setup.
+8. **AWQ's down_proj scaling alone is the protection.** BF16 with AWQ's
+   block-1 down_proj scales folded in and nothing quantized costs 1.04× (AWQ
+   W4: 1.05×; plain BF16: 1.61×). The scaling is a dose-response: s =
+   (mean|x|)^α is best near α = 0.5, and AWQ's own scales correspond to
+   α ≈ 0.49. Scaling gate/up instead does nothing.
 
 ## Track A: GPU (L4, vLLM 0.31)
 
@@ -270,6 +279,65 @@ Each test removes one explanation; sources are `results/aihwkit/<ckpt>/`.
    `pcm_drift_1d`, `pcm_drift_1y`, `pcm_io`) turn on one PCM error source at a
    time (not run; dropped for time).
 
+### Block 1 mechanism: which layer, and is it the scaling? (2026-12-18)
+
+`block1_mechanism.py` (results in `results/aihwkit/<format>/block1.json`).
+Only block 1 analog, PCM 1 day, rest digital, WikiText-2 test (32 × 512
+tokens), 3 seeds. Ratios are perplexity over the same model's digital
+perplexity (BF16 12.478, AWQ W4 15.014, RTN W4 16.237).
+
+1. **Which sublayer?** One group of block 1's linears analog at a time:
+
+   | | q/k/v | o_proj | gate+up | **down_proj** | whole block |
+   |---|---|---|---|---|---|
+   | BF16 | 1.007× | 1.006× | 1.007× | **1.530×** (19.10 ± 0.53) | 1.613× (20.12 ± 1.03) |
+   | RTN W4 | 1.006× | 1.006× | 1.008× | **1.800×** (29.22 ± 1.16) | 1.936× (31.44 ± 2.50) |
+   | AWQ W4 | 1.009× | 1.005× | 1.004× | **1.028×** (15.44 ± 0.03) | 1.048× (15.73 ± 0.05) |
+
+   Nearly all of block 1's sensitivity is in down_proj, the layer that writes
+   the massive activations; AWQ removes it there. (With 3 seeds the
+   whole-block BF16 number is 1.61× ± 0.08; the earlier 1-seed test gave
+   1.70×.)
+2. **Is it the scaling or the 4-bit grid?** AWQ's per-channel scales of
+   block 1 were recovered from the checkpoint (llm-compressor folds them in):
+   norm → q/k/v and norm → gate/up from the RMSNorm weight ratio (exact);
+   up → down by least squares on up_proj's rows, cross-checked on down_proj's
+   columns (log correlation 0.9995). With the recovered s, the BF16-vs-AWQ
+   weight residual of down_proj drops from 4.75 to 0.115, exactly the 4-bit
+   rounding level (0.115). **In block 1, AWQ's norm scales are exactly 1**: its
+   only scaling there is on down_proj (s from 0.10 to 9.95; v → o is skipped
+   under GQA, s ≈ 1). BF16 with the scales folded in, nothing quantized:
+
+   | Variant | PCM 1 day, block 1 only | ratio | digital after folding |
+   |---|---|---|---|
+   | none | 20.12 ± 1.03 | 1.613× | 12.4776 |
+   | **down_proj scale** | **13.00 ± 0.02** | **1.042×** | 12.4776 |
+   | norm scales (s = 1, so = none) | 20.12 ± 1.03 | 1.613× | 12.4776 |
+   | AWQ W4 (reference) | 15.73 ± 0.05 | 1.048× | 15.014 |
+
+   The scaling alone reproduces AWQ's protection; the 4-bit grid plays no
+   role. Folding is exact (digital perplexity unchanged), so the rounding
+   costs digital accuracy and the scaling buys analog robustness, separately.
+3. **Dose-response.** s = (mean|x_j|)^α on down_proj's input channels (x from
+   4 × 512 WikiText-2 *train* tokens), normalized as AWQ does, folded into
+   up_proj:
+
+   | α | 0 | 0.25 | 0.5 | 0.75 | 1.0 |
+   |---|---|---|---|---|---|
+   | down_proj | 1.613× | 1.062× | **1.031×** | 1.039× | 1.170× |
+   | scale max/min | 1 | 4.3 | 18 | 77 | 328 |
+   | gate+up (control) | 1.613× | 1.612× | 1.613× | 1.615× | 1.620× |
+
+   Not monotone but U-shaped: a large gain already at α = 0.25, an optimum
+   near 0.5, and a loss at α = 1, where the scales span 328× and the per-row
+   tile mapping squeezes the other channels. AWQ's own down_proj scales fit
+   α ≈ 0.49 (slope of log s_awq on log mean|x|, correlation 0.92), i.e. AWQ
+   lands at the optimum. Scaling gate+up does nothing even at 80,000× spread.
+   (The q/k/v control is still running.)
+4. **Massive vs other coordinates** (whole model analog, PCM 1 day and
+   1 year): error on the massive entries of the hidden state vs the rest.
+   Running; results pending.
+
 ### Charge-domain noise grounded in published silicon
 
 Literature check (Jia ISSCC'21, Jia JSSC'20, CAP-RAM JSSC'21, PICO-RAM JSSC'24,
@@ -289,7 +357,7 @@ MOM-capacitor mismatch data; Valavi JSSC'19 and Lee VLSI'21 abstracts only):
   gain/offset mismatch is systematic and not modeled; the real error scales
   with active weight bits, not with conductance.
 - Sweep `cd_adc{5,6,7,8}_w{0.2,0.5}` plus `cd_adc7_w{0.02,0.1}`, 2 seeds, all
-  formats (`analog.json`; RTN W4 at S = 0.5 and 5–6 bits still running).
+  formats (`analog.json`).
   WikiText-2 token perplexity at the central weight noise (S = 0.2, about 0.5%
   of full scale):
 
@@ -323,9 +391,13 @@ MOM-capacitor mismatch data; Valavi JSSC'19 and Lee VLSI'21 abstracts only):
 - **Layer-local diagnostics** (`conductance_stats.py`, `output_error.py`) use
   AIHWKit's noise functions directly without DAC/ADC; the depth analysis and
   perplexities use the full tile simulation.
-- **The per-block test used 1 seed** and three formats; the block-1 effect
-  (1.70× / 2.06× vs 1.05×) is far above the spread of the other blocks, but
-  smaller per-block differences are not resolved.
+- **The per-block test used 1 seed** and three formats; the block-1 effect is
+  far above the spread of the other blocks, but smaller per-block differences
+  are not resolved. The block-1 follow-ups use 3 seeds (BF16 block 1: 1.61× ±
+  0.08 vs 1.70× with 1 seed).
+- **Block-1 scales** were recovered from the AWQ checkpoint assuming
+  llm-compressor's folding (norm → q/k/v, norm → gate/up, up → down, v → o
+  skipped under GQA); the residual checks confirm it for block 1 only.
 - **Activation quantization is not modeled** in Track B (AIHWKit's DAC replaces
   it), so FP8's A8 is absent there.
 - **No retraining or hardware-aware calibration**, by design; results describe
@@ -335,9 +407,11 @@ MOM-capacitor mismatch data; Valavi JSSC'19 and Lee VLSI'21 abstracts only):
 
 ## Open questions
 
-- Why does AWQ's scaling make block 1 insensitive? Candidate: the scaling of
-  the MLP that produces the massive activations. Test: analog block 1 with
-  AWQ's scales applied to only that block's MLP or attention.
+- Why does down_proj scaling protect against device noise? The tile maps each
+  row by its abs-max, so the scaling changes which input channels use the
+  conductance range; test 4 (error on massive vs other coordinates) is the
+  next piece. Does folding down_proj scales into every block of BF16 (or
+  RTN INT8) give an analog-robust 8-bit model at no digital cost?
 - Per-column gain/offset mismatch (systematic, reported for CAP-RAM) is not in
   the charge-domain proxy; does it move the 6–7-bit boundary?
 - Does the ranking flip persist with hardware-aware mapping of group scales?
@@ -370,3 +444,9 @@ MOM-capacitor mismatch data; Valavi JSSC'19 and Lee VLSI'21 abstracts only):
   and the location of AWQ's advantage. Systems repeats with prefix caching off
   (mean ± std, true TTFT). Charge-domain sweep complete. VM stopped; the
   single-source ablations were dropped for time.
+- **2026-12-18**: Block-1 mechanism (`block1_mechanism.py`). The L4 zone was
+  out of stock, so the VM was cloned from a snapshot to us-east1-c
+  (`sllm-l4-b`). Sublayer test: the damage is in down_proj. Scaling-only test:
+  BF16 + AWQ's down_proj scales, no quantization, is as robust as AWQ W4
+  (1.04× vs 1.05×). Dose-response in α is U-shaped with AWQ at the optimum.
+  Massive-coordinate test running.

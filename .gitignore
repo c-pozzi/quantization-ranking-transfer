@@ -46,3 +46,9 @@ CODE_VERSION
 pendings.md
 *.docx
 SLLM-Project-Proposal*
+
+# Presentation decks, course PDFs and hand-off bundles (local only)
+*.pptx
+*.pdf
+*_bundle/
+*_bundle.zip

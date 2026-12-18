@@ -15,20 +15,36 @@ device noise, drift and ADC resolution rather than rounding.
   lm-eval accuracy (WikiText-2, ARC-Easy)
 - **Track B (simulated analog):** WikiText-2 perplexity under
   [AIHWKit](https://github.com/IBM/aihwkit): a phase-change-memory (PCM) model
-  at 1 s, 1 day and 1 year of drift, and a charge-domain proxy at 6, 8 and
-  10-bit ADC resolution, 3 noise seeds each
+  at 1 s, 1 day and 1 year of drift, and a charge-domain proxy whose noise is
+  grounded in published silicon (5–8 effective ADC bits). Plus diagnostics that
+  locate where the analog error comes from: conductance use, per-layer output
+  error, hidden-state error per block, one block / one sublayer analog at a
+  time, and AWQ's channel scaling applied without quantization
 
-## Headline result
+## Headline results
 
-The GPU ranking does not transfer to PCM. RTN INT8 beats AWQ W4 digitally
-(12.50 vs 15.01 token perplexity), but under drift AWQ W4 degrades far less:
-26.5 vs 47.3 after 1 day, 46.7 vs 229 after 1 year. Under the charge-domain
-proxy the GPU ranking holds at 8 and 10 ADC bits and flips at 6. Whether AWQ's
-robustness comes from the 4-bit grid or from AWQ's channel scaling is still
-open; the RTN W4 control in Track B will separate the two.
+- **The GPU ranking does not transfer to PCM.** RTN INT8 beats AWQ W4
+  digitally (12.50 vs 15.01 token perplexity), but under drift AWQ W4 degrades
+  far less: 26.5 vs 47.3 after 1 day, 46.7 vs 229 after 1 year. FP8 and INT8
+  behave like BF16.
+- **It is AWQ's channel scaling, not the 4-bit grid.** RTN W4 (same grid, no
+  scaling) is the least robust format (435 after 1 year). Per-layer weight and
+  output errors are the same for every format.
+- **One layer decides.** The analog error is set in decoder block 1, where
+  Llama forms its massive activations, and within it in `down_proj`: making
+  only that layer analog costs BF16 1.53× perplexity and AWQ W4 1.03×. BF16
+  with AWQ's `down_proj` scales folded in and nothing quantized is as robust
+  as AWQ W4 (1.04× vs 1.05×).
+- **On charge-domain hardware the ADC decides.** With silicon-grounded noise
+  the GPU ranking holds at ≥ 7 effective ADC bits and flips at 6; published
+  chips sit at about 6.5.
+- **Systems (L4, vLLM, mean ± std over 3 launches × 5 runs):** INT8 and FP8
+  throughput is level with BF16; the W4 formats are about 7% faster and halve
+  single-request latency.
 
 Full tables, interpretation and caveats: [`analysis/findings.md`](analysis/findings.md).
-Every number: [`results/summary.csv`](results/summary.csv).
+Every number: [`results/summary.csv`](results/summary.csv). Where each run's
+raw results live: [`results/README.md`](results/README.md).
 
 ## Hardware and software
 
@@ -52,6 +68,8 @@ the snapshot at `checkpoints/Llama-3.2-1B` (weights are not included here).
 bash scripts/setup_vm.sh                 # build the three environments
 bash scripts/run_track_a.sh              # quantize, benchmark and evaluate (all formats)
 bash scripts/run_track_b.sh              # analog perplexity sweep (all checkpoints)
+STATS=1 bash scripts/run_track_b.sh      # conductance stats    (also OUTERR=1, DEPTH=depth|blocks)
+bash scripts/run_block1.sh               # block-1 mechanism: sublayer, scaling, alpha, massive
 python analysis/collect_results.py       # rebuild results/summary.csv
 ```
 
@@ -67,11 +85,14 @@ GPU, package versions, command line).
 ```
 scripts/quantize/       one llmcompressor script per format
 scripts/eval_gpu/       vLLM systems benchmark, lm-eval accuracy
-scripts/eval_aihwkit/   analog configs, mapping validation, perplexity under analog execution
-scripts/run_track_*.sh  end-to-end runners
+scripts/eval_aihwkit/   analog configs, mapping validation, perplexity under analog execution,
+                        diagnostics (conductance_stats, output_error, depth_analysis,
+                        block1_mechanism)
+scripts/run_*.sh        end-to-end runners; sync_vm.sh copies code/results to and from the VM
 analysis/               results collector and findings
+results/README.md       index: which file holds which run
 results/gpu/            Track A results per format
-results/aihwkit/        Track B results per format, mapping validation
+results/aihwkit/        Track B results and diagnostics per format, mapping validation
 results/logs/           gzipped run logs
 ```
 
