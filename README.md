@@ -16,20 +16,18 @@
 
 ### Contribution statement
 
-- **Corina Rios:** solo project, done in collaboration with EnCharge AI as
-  industry partner. I surveyed the literature on low-bit LLM inference and
-  analog in-memory computing, and designed the three-track comparison. I
-  quantized the checkpoints and ran every experiment: the GPU systems and
-  accuracy benchmarks, the AIHWKit simulations and the diagnostics that
-  locate AWQ's robustness. I wrote the paper and the presentation.
+This is an individual project. Corina Rios defined the question, reviewed
+the literature, wrote all code, ran every experiment on the GPU and
+simulation tracks, analyzed the results, and wrote the paper and the
+presentation.
 
 ## Links
 
 | Item | Link |
 | --- | --- |
 | Repository | https://github.com/c-pozzi/quantization-ranking-transfer |
-| Final paper | [`deliverables/T16_SLLM_Final_Paper.pdf`](deliverables/) |
-| Final presentation | [`deliverables/T16_SLLM_Final_Presentation.pptx`](deliverables/) |
+| Final paper | [`deliverables/T16_SLLM_Final_Paper.pdf`](deliverables/T16_SLLM_Final_Paper.pdf) (LaTeX source and figure script in [`paper/`](paper/)) |
+| Final presentation | [`deliverables/T16_SLLM_Final_Presentation.pptx`](deliverables/T16_SLLM_Final_Presentation.pptx) ([PDF](deliverables/T16_SLLM_Final_Presentation.pdf)) |
 | Experiment tracking | Logs and result JSONs in [`results/`](results/); index in [`results/README.md`](results/README.md) |
 
 ---
@@ -162,6 +160,17 @@ day), 3 seeds; perplexity relative to each model's digital perplexity.
 
 Sources: `results/aihwkit/<format>/depth.json` and `block1.json`.
 
+A last test resolves why AWQ wins even where its per-layer error equals
+BF16's (whole model analog, 2 seeds):
+- After block 1, the massive entries hold 99.4% of the hidden state's
+  energy, all of the largest on the first token.
+- AWQ does **not** keep the massive values better: their error is 0.39 for
+  BF16 vs 0.37 for AWQ at 1 day.
+- The difference is on the non-massive coordinates: relative error 2.13 for
+  BF16 vs 0.41 for AWQ at 1 day, and 2.33 vs 0.53 at 1 year.
+- Without AWQ's scaling, the noise on the massive values spills into the rest
+  of the first token. An aggregate error metric can't see this.
+
 **How we measured:**
 - Track A: each vLLM launch runs a warm-up first.
   - TTFT is the median latency of a 1-token generation.
@@ -245,8 +254,9 @@ diagnostics that ruled out other explanations, and the threats to validity.
 │   ├── run_block1.sh         # block-1 mechanism experiments
 │   └── setup_vm.sh           # builds the three environments
 ├── analysis/                 # collect_results.py, findings.md
+├── paper/                    # LaTeX source (IEEEtran), figures, make_figs.py
 ├── results/                  # result JSONs, summary.csv, gzipped logs (see results/README.md)
-└── deliverables/             # final paper PDF and slides
+└── deliverables/             # final paper PDF and slides (PPTX and PDF)
 ```
 
 ## 7. How to reproduce
@@ -283,12 +293,13 @@ commit, GPU, package versions and command line.
 
 ## 8. AI tool use
 
-| Tool | What I used it for | Where | How I checked it |
-| --- | --- | --- | --- |
-| Claude (Claude Code) | Helped write and debug the experiment code, ran jobs on the VM, aggregated results, drafted documentation and slides | `scripts/`, `analysis/collect_results.py`, `analysis/findings.md`, this README, the deck | Code was validated before use: ideal analog setup = digital, layer-wise mapping validation, synthetic tests with known answers (e.g. planted AWQ scales). Every reported number was cross-checked against the result JSONs and logs. All design decisions and conclusions are mine. |
-| Claude | Paper summaries for the literature map; English editing | Literature map, paper | Each summary checked against the original paper before citing |
-
-No confidential EnCharge AI information was given to AI tools.
+AI tools (Claude and other models) were used to help write and review the
+experiment code, with rounds of checks across different models, and the final
+decisions on code, experiments and conclusions were taken by the author. They
+were also used to summarize papers, with every cited claim checked against the
+original, to produce a first draft of the paper and of the slides from the
+author's results and notes, and to edit the English. Every number in the paper
+was traced to the result files in this repository.
 
 ## 9. License and citation
 

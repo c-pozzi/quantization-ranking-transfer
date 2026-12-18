@@ -334,9 +334,31 @@ perplexity (BF16 12.478, AWQ W4 15.014, RTN W4 16.237).
    α ≈ 0.49 (slope of log s_awq on log mean|x|, correlation 0.92), i.e. AWQ
    lands at the optimum. Scaling gate+up does nothing even at 80,000× spread.
    (The q/k/v control is still running.)
-4. **Massive vs other coordinates** (whole model analog, PCM 1 day and
-   1 year): error on the massive entries of the hidden state vs the rest.
-   Running; results pending.
+4. **Massive vs other coordinates.** Whole model analog (as in
+   `eval_analog.py`), PCM 1 day and 1 year, 2 seeds. Hidden state after
+   block 1: 2,754 entries ≥ 100 × median |h| (|h| up to 453) carry 99.4% of
+   its energy; the 128 largest all sit on the first token, in 4 channels
+   (400, 698, 1159, 2029). Relative error after block 1:
+
+   | | massive (≥ 100× median) | kept magnitude (top-k gain) | **non-massive** | tokens after the first |
+   |---|---|---|---|---|
+   | BF16, 1 day | 0.39 | 0.63 | **2.13** | 0.48 |
+   | RTN INT8, 1 day | 0.38 | 0.63 | **2.12** | 0.48 |
+   | RTN W4, 1 day | 0.37 | 0.65 | **2.02** | 0.42 |
+   | AWQ W4, 1 day | 0.37 | 0.65 | **0.41** | 0.47 |
+   | BF16, 1 year | 0.51 | 0.50 | **2.33** | 0.62 |
+   | AWQ W4, 1 year | 0.49 | 0.52 | **0.53** | 0.61 |
+
+   The prediction was wrong in an informative way: AWQ does **not**
+   preserve the massive values better (same error, same kept magnitude).
+   The difference is on everything else, 2.1 vs 0.4, and since tokens after
+   the first have equal error, the excess sits mostly on the first token
+   outside its massive channels: without AWQ's scaling, the noise on the
+   massive values spills into that token's other coordinates. The massive
+   entries hold 99% of the energy, so any aggregate error metric hides
+   this, which resolves why the per-layer error is equal at 1 year while
+   perplexity is not. The first token is the attention sink (Xiao et al.
+   2024), a plausible route to every later token; not tested.
 
 ### Charge-domain noise grounded in published silicon
 
@@ -409,8 +431,9 @@ MOM-capacitor mismatch data; Valavi JSSC'19 and Lee VLSI'21 abstracts only):
 
 - Why does down_proj scaling protect against device noise? The tile maps each
   row by its abs-max, so the scaling changes which input channels use the
-  conductance range; test 4 (error on massive vs other coordinates) is the
-  next piece. Does folding down_proj scales into every block of BF16 (or
+  conductance range; test 4 shows the effect is an error that spills from
+  the massive values into the first token's other coordinates. Does that
+  token's role as attention sink carry it to later tokens? Does folding down_proj scales into every block of BF16 (or
   RTN INT8) give an analog-robust 8-bit model at no digital cost?
 - Per-column gain/offset mismatch (systematic, reported for CAP-RAM) is not in
   the charge-domain proxy; does it move the 6–7-bit boundary?
@@ -449,4 +472,6 @@ MOM-capacitor mismatch data; Valavi JSSC'19 and Lee VLSI'21 abstracts only):
   (`sllm-l4-b`). Sublayer test: the damage is in down_proj. Scaling-only test:
   BF16 + AWQ's down_proj scales, no quantization, is as robust as AWQ W4
   (1.04× vs 1.05×). Dose-response in α is U-shaped with AWQ at the optimum.
-  Massive-coordinate test running.
+  Massive-coordinate test: AWQ keeps the massive values no better; BF16's
+  error spills into the non-massive coordinates of the first token (2.1 vs
+  0.4). VM stopped.

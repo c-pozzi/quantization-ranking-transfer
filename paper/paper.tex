@@ -1,0 +1,507 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{multirow}
+\newcommand{\chk}[1]{\textcolor{red}{[CHECK: #1]}}
+\renewcommand{\arraystretch}{1.1}
+
+\begin{document}
+
+\title{Do Quantization Rankings Transfer to Analog Hardware?\\
+Low-Bit LLM Inference from GPUs to In-Memory Compute}
+
+\author{\IEEEauthorblockN{Corina Rios}
+\IEEEauthorblockA{Columbia University, COMS E6998 Scaling LLMs, Fall 2026, Team T16\\
+Code and results: \url{https://github.com/c-pozzi/quantization-ranking-transfer}}}
+
+\maketitle
+
+\begin{abstract}
+Post-training quantization formats for large language models (LLMs) are designed and ranked on GPUs, where the only error is deterministic rounding. Analog in-memory compute (AIMC) adds a different kind of error: device noise, conductance drift and the limited resolution of its data converters. We ask whether the GPU ranking of formats still predicts which format works best on analog hardware. We take five checkpoints of Llama-3.2-1B (BF16, RTN INT8, FP8 with block scales, AWQ W4 and RTN W4 as a control), measure accuracy and systems metrics on an NVIDIA L4 with vLLM, and run the same weights on simulated phase-change memory (PCM) and on a charge-domain proxy calibrated to published silicon. On the GPU, the 8-bit formats are nearly lossless and AWQ W4 loses 18\% perplexity. Under PCM drift the ranking reverses: after one year AWQ W4 reaches a WikiText-2 perplexity of 46.7 against 229 for RTN INT8. The 4-bit grid is not the cause: RTN W4, with the same grid and no AWQ scaling, is the least robust format. A block-by-block test shows that one decoder block decides: the second block, where Llama forms its massive activations, raises perplexity 1.61$\times$ for BF16 when it alone is analog, but only 1.05$\times$ for AWQ W4. Inside that block the damage sits in the down projection, and applying AWQ's channel scales to that layer alone, without any 4-bit rounding, reproduces the protection (1.04$\times$). On the charge-domain proxy, the ranking holds with 7 or more effective ADC bits and flips at 6; published chips sit at about 6.5. Quantization formats therefore have to be evaluated on the target hardware, and activation-aware scaling is a lever for analog deployment.
+\end{abstract}
+
+\section{Introduction}
+
+In current LLM systems, decode is memory bound, since to process every token every weight needs to be read. Low bit formats help by reducing bytes moved: AWQ (4 bit weights)~\cite{awq}, fine grained FP8~\cite{fp8,deepseekv3}. AIMC takes one step further: it does compute within the memory array therefore data does not need to move~\cite{verma2019,sebastian2020}.
+
+Thinking about a practitioner that wants to implement a quantization method in analog hardware he will find that quantization papers evaluate and rank the methods available on GPUs~\cite{awq,gptq,smoothquant}. The available literature for AIMC focus more broadly on hardware aware training or compensation on vision models or one precision~\cite{joshi2020,rasch2023,afm2025}. There is no relevant evidence for a practitioner that is looking to deploy an existing quantization checkpoint in terms of its expected performance on analog hardware.
+
+In Fig.~\ref{fig:rank} we are showing the results that motivate the main findings of this paper. We have the same five checkpoints there ranked by accuracy on GPU and on simulated phase change memory, after one year. We can see that come out in a very different order.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_rank.pdf}
+\caption{The same five checkpoints of Llama-3.2-1B ranked on a GPU (WikiText word perplexity, lm-eval) and one year after programming on simulated PCM (WikiText-2 token perplexity, mean of 3 seeds). Rank 1 is at the top on both sides.}
+\label{fig:rank}
+\end{figure}
+
+We can summarize this paper as an attempt to answer these three questions:
+\begin{itemize}
+\item \textbf{Q1.} Can we confirm the accuracy rankings established on GPUs are preserved in simulated analog in memory hardware, both under PCM drift and charge domain model?
+\item \textbf{Q2.} If we find evidence that the ranking changes, can we establish what property of a format is what is relevant to preserve robustness to analog noise?
+\item \textbf{Q3.} Focusing on charge domain hardware, where does the ranking change and where can we locate real chips relative to that point?
+\end{itemize}
+
+\textbf{Contributions.} 1) We are showing a comparison between five weight formats of the same model under digital, PCM and charge domain. GPU metrics were measured with repeated runs. 2) Evidence that the GPU ranking reverses under PCM drift. We can also show that the robustness of AWQ comes from its activation aware scaling and not from its width in terms of bits. 3) We localized the effect in a single decoder block, the one where very big activations are formed~\cite{massive}. Inside that block the effect sits in one layer, the down projection, and we show that the AWQ scaling of that layer alone, without 4-bit rounding, is enough to reproduce the protection. 4) A parameter study of ADC resolution and per-weight error for charge domain. 5) Open code for all experiments.
+
+\textbf{Changes since the proposal.} BitNet b1.58 was dropped for time. RTN W4 was added as a control after the midpoint, to separate AWQ's scaling from its 4-bit grid. FP8 was planned as W8A8 but ran weight-only on the L4, because block-scaled FP8 GEMMs require Hopper GPUs. The charge-domain proxy, planned with 6, 8 and 10-bit ADCs and a placeholder noise level, was recalibrated to published silicon (5 to 8 effective bits).
+
+\section{Background}
+
+\subsection{Weight quantization}
+A quantizer maps a weight $w$ to an integer $q=\mathrm{clamp}(\mathrm{round}(w/s),-q_{\max},q_{\max})$ and reconstructs $\hat w=s\,q$, where the scale $s$ is shared by a group of weights. Per-channel quantization uses one scale per output row; group quantization uses one scale per $g$ consecutive input weights ($g=128$ here); FP8 block quantization stores E4M3 values with one scale per $128\times128$ block~\cite{deepseekv3}. Round-to-nearest (RTN) needs no data. In weight-only formats (W8A16, W4A16) activations stay in 16 bits and the kernel dequantizes weights on the fly, so the speedup comes from moving fewer bytes, not from cheaper arithmetic.
+
+\subsection{Why decode is memory-bound}
+When we work with batch size 1, we know each decode step multiplies every weight matrix by a single vector, therefore each weight is read once from memory and subsequently used for one multiply add operation (more or less one floating point operation per byte in BF16). NVIDIA L4 provides approximately 300\,GB/s of memory bandwidth and around 120\,TFLOP/s of dense BF16 throughput. The conclusion is that it would be needing hundreds of operations per byte to be compute bound. This means that the time per token is close to the weight bytes divided by the bandwidth, so halving the bytes nearly halves the time. With a batch of $B$ sequences, each time a weight is read it will also be reused $B$ times and that entails that the arithmetic intensity grows. At some point compute will become the limit, and weight only formats will lose part of their advantage because they dequantize before multiplying. Prefill does process the whole prompt at once and therefore behaves like a big batch.
+
+\subsection{AWQ}
+AWQ~\cite{awq} it is grounded in the observation that the weight channels that are most important are those that are multiplied by large activations because an error on those channels tends to get amplified. Instead of leaving those channels in high precision, AWQ will multiply each input channel of the weight $j$ by a factor $s_j$ and divide the activation by the same $s_j$:
+\begin{equation}
+y = W x = \big(W\,\mathrm{diag}(s)\big)\big(\mathrm{diag}(s)^{-1}x\big).
+\end{equation}
+The output will not change. After that, quantization happens with RTN by groups of 128, the same as RTN W4. $s_j$ is the mean activation magnitude of the channel raised to a power $\alpha$, with $\alpha$ chosen by grid search on a small calibration set to minimize the layer's output error. The division of $x$ by $s$ gets folded into the previous operation so no calculation is added. It does not retrain the model and does not quantize the activations, which will continue to be in 16 bits.
+
+\subsection{Analog in-memory compute}
+In a AIMC crossbar each weight is constituted as a physical property of a cell. Inputs are applied like voltages via digital to analog converters (DACs), and each cell will provide a current or charge proportional to the weight by the input, and the contributions of a column will be physically summed up, and after that an analog digital converter (ADC) will read the sum~\cite{verma2019,sebastian2020}. The effective number of bits of a converter will take into account its noise and non linearity.
+
+\textbf{Phase-change memory (PCM)} stores the weight as the conductance of a chalcogenide cell. Programming never reaches the target exactly; after programming, the conductance drifts as $G(t)=G(t_0)(t/t_0)^{-\nu}$ with a device-specific exponent $\nu$; and reads add $1/f$ noise~\cite{joshi2020,nandakumar2019}. Global drift compensation rescales each layer's output by one factor estimated from a known input, which corrects the average decay but not the spread across devices~\cite{joshi2020,lg2023}.
+
+\textbf{Charge-domain} designs store weights as bits in SRAM-like cells, so there is no drift. Each cell's one-bit product charges a metal capacitor and the charges of a column are shared on a common line; multi-bit weights are bit-sliced and recombined digitally~\cite{valavi2019,jia2020,jia2021}. The capacitors are precise, so measured chips are limited by the ADC rather than by the per-weight error~\cite{jia2021,gonugondla2022}.
+
+\subsection{Two kinds of error}
+Table~\ref{tab:errors} is comparing the error that a weight sees in a GPU and in analog hardware. The central difference is that the rounding happens only once and it is deterministic. It can be minimized beforehand with calibration data, meanwhile analog noise is truly random, different for each device and chip, and it grows with the time in PCM. It will get summed to each weight without taking in consideration to what grid was it rounded to. A quantization method that is optimal for the first type of error does not guarantee being good for the second type.
+
+\begin{table}[t]
+\caption{Error a quantized weight sees on a GPU and on analog hardware}
+\label{tab:errors}
+\centering\footnotesize
+\begin{tabular}{@{}p{1.9cm}p{1.6cm}p{1.8cm}p{2.0cm}@{}}
+\toprule
+ & GPU & PCM & Charge-domain \\
+\midrule
+Weight storage & Exact bits & Analog conductance & Exact bits (SRAM) \\
+Weight error & Rounding only & Programming noise + drift + read noise & Small capacitor mismatch \\
+Changes over time & No & Yes (drift) & No \\
+Deterministic & Yes & No & Mostly \\
+Output read-out & Exact accumulate & ADC (here 9 bits) & ADC, 5--7.5 effective bits \\
+Can be calibrated offline & Yes (PTQ) & Partly (drift compensation) & Partly \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Massive activations}
+Many LLMs produce a handful of activations in the residual stream that are thousands of times larger than the median, at fixed hidden dimensions and on specific tokens~\cite{massive}. The phenomenon is not specific to one model or architecture. Sun et al.\ find it in LLaMA2 (7B to 70B), LLaMA3 (8B and 70B), Mistral-7B, Mixtral-8x7B, Phi-2, MPT-7B and Falcon-7B, in their chat and instruction-tuned versions, and also in vision transformers such as CLIP and DINOv2~\cite{massive}. In LLMs they appear abruptly after an early layer (layer 2 in LLaMA2-7B, layer 4 in LLaMA2-13B), stay nearly constant through the middle layers and fade in the last ones; they sit on the first token and on delimiters such as the first period or newline~\cite{massive}.
+
+These few values matter. They act as fixed, input-independent bias terms and concentrate attention on the tokens that carry them, the ``attention sinks'' observed in streaming inference~\cite{massive,sinks}. Setting them to zero destroys LLaMA2-7B (its perplexity becomes infinite and its mean zero-shot accuracy falls from 69\% to 37\%), while setting them to their mean value changes nothing~\cite{massive}. They are also linked to the outliers that make transformers hard to quantize: Bondarenko et al.\ trace such outliers to attention heads that learn to make no update, which pushes the softmax inputs, and with them the activations, to extreme values~\cite{bondarenko}, and LLM.int8() and SmoothQuant are built around handling them~\cite{llmint8,smoothquant}. Because the phenomenon is so widespread, the sensitivity of the layer that writes these values, which we find in Llama-3.2-1B, is likely a property of how LLMs work rather than of this one model, although we did not test other models.
+
+\section{Taxonomy of Approaches}
+
+Table~\ref{tab:taxonomy} groups the literature by the problem it addresses and the approach it takes. The first three rows reduce the cost of moving weights in digital hardware; the last three move computation into the memory. The two halves almost never cite each other: quantization papers assume deterministic rounding, and AIMC papers usually assume full-precision weights that are then trained or compensated for noise.
+
+\begin{table}[t]
+\caption{Map of the field}
+\label{tab:taxonomy}
+\centering\footnotesize
+\begin{tabular}{@{}p{2.3cm}p{1.9cm}p{3.6cm}@{}}
+\toprule
+Category & Core papers & Main idea \\
+\midrule
+Weight-only PTQ & LLM.int8()~\cite{llmint8}, GPTQ~\cite{gptq}, AWQ~\cite{awq} & Quantize weights after training; protect outliers or salient channels \\
+Weight+activation PTQ & SmoothQuant~\cite{smoothquant} & Move activation outliers into weights to quantize both to 8 bits \\
+Low-precision formats & FP8~\cite{fp8}, MX~\cite{mx}, DeepSeek-V3~\cite{deepseekv3} & Floating-point formats with fine-grained scales keep outliers local \\
+Serving and kernels & vLLM~\cite{vllm}, Marlin~\cite{marlin} & Memory-aware serving and mixed-precision kernels turn fewer bytes into speed \\
+\midrule
+Resistive AIMC (PCM) & Joshi~\cite{joshi2020}, AIHWKit~\cite{aihwkit,rasch2023}, Le~Gallo~\cite{lg2023} & Weights as conductances; noise and drift handled by training and compensation \\
+Charge-domain AIMC & Verma~\cite{verma2019}, Valavi~\cite{valavi2019}, Jia~\cite{jia2020,jia2021}, CAP-RAM~\cite{capram} & Weights as SRAM bits, capacitive summation; precision set by the ADC \\
+LLMs on AIMC & AFM~\cite{afm2025}, Karfakis~\cite{karfakis2026} & Adapt LLMs to analog noise by training or by retraining-free remapping \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Comparative Analysis of the Literature}
+
+Table~\ref{tab:lit} compares the methods along the dimension that matters for this project: what error each one assumes, and what it reports. Three points stand out.
+
+\textbf{The error model differs.} All PTQ methods of the first group minimize a deterministic rounding error, as measured in a GPU. AWQ, for example, chooses its scales to minimize the output error of the quantized layer on calibration activations~\cite{awq}. None considers that the saved weight can change afterwards.
+
+\textbf{AIMC work assumes training or calibration.} Joshi et al.\ make ResNets robust to PCM by injecting noise during training and compensating drift with batch-normalization statistics~\cite{joshi2020}; Rasch et al.\ scale hardware-aware training to many workloads~\cite{rasch2023}. The closest work on LLMs, Analog Foundation Models~\cite{afm2025}, shows that off-the-shelf LLMs, including Llama-3.2-1B, cannot reach 4-bit-level performance on AIMC, and recovers it with hardware-aware training on a fraction of the pre-training tokens. Concurrently, Karfakis and Gupta~\cite{karfakis2026} recover accuracy without retraining by rotating and centering layers before mapping them. Neither compares the formats that are actually deployed on GPUs.
+
+\textbf{Charge-domain precision is an ADC question.} Gonugondla et al.\ show that IMC accuracy is bounded by the compute SNR of the analog core, and that ADC precision must be assigned to approach it~\cite{gonugondla2022}. Measured charge-domain chips report the ADC as the dominant error~\cite{jia2021,capram}.
+
+\textbf{Within quantization, outliers drive the design.} LLM.int8()~\cite{llmint8} showed that a few feature dimensions with very large activations break naive 8-bit quantization, and kept them in 16 bits. GPTQ~\cite{gptq} compensates rounding errors with second-order information, layer by layer. SmoothQuant~\cite{smoothquant} divides activation outliers by per-channel factors and multiplies them into the weights, so that both can be quantized to 8 bits; AWQ uses the same kind of equivalent transformation but in the opposite direction, to protect weights. FP8 formats~\cite{fp8}, microscaling~\cite{mx} and the block-scaled FP8 of DeepSeek-V3~\cite{deepseekv3} handle outliers by keeping scales local. All of these methods treat large activations as the central difficulty, which is also what our analog results point to, but none studies them under device noise.
+
+\textbf{Serving systems turn bytes into speed.} vLLM~\cite{vllm} manages the KV cache in pages to raise batch sizes, and mixed-precision kernels such as Marlin~\cite{marlin} dequantize 4-bit weights inside the GEMM so that the memory savings become latency savings. Our systems measurements use this stack and confirm the memory-bound regime that motivates both lines of work.
+
+\textbf{Analog hardware is maturing for inference.} Le Gallo et al.\ demonstrated a 64-core PCM chip that runs full networks~\cite{lg2023}, and charge-domain macros from the Verma group and others reach high efficiency in CMOS~\cite{valavi2019,jia2020,jia2021,capram,picoram}. Both lines report results for CNNs or small networks, usually after hardware-aware training, and none evaluates the post-training formats used for LLMs today.
+
+To our knowledge, no prior work asks whether the GPU ranking of post-training formats predicts their ranking on analog hardware.
+
+\begin{table*}[t]
+\caption{Comparative analysis of the core literature}
+\label{tab:lit}
+\centering\footnotesize
+\begin{tabular}{@{}p{2.3cm}p{3.5cm}p{3.2cm}p{4.0cm}p{3.3cm}@{}}
+\toprule
+Work & Design choice & Error assumed & Reported result & Limitation for this question \\
+\midrule
+AWQ~\cite{awq} & Per-channel scaling from activation statistics, W4 g128 & Deterministic rounding & Llama-2-7B WikiText-2: FP16 5.47, RTN 5.73, AWQ 5.60 & GPU only \\
+GPTQ~\cite{gptq} & Second-order error compensation per layer & Deterministic rounding & Near-lossless 4-bit on large OPT/BLOOM & GPU only; overfits calibration~\cite{awq} \\
+SmoothQuant~\cite{smoothquant} & Migrate activation outliers to weights & Rounding of weights and activations & W8A8 close to FP16 & GPU only \\
+DeepSeek-V3 FP8~\cite{deepseekv3} & E4M3 with $1\times128$ / $128\times128$ scales & Rounding & Relative loss below 0.25\% vs BF16 in training & Training setting; Hopper GEMMs \\
+Joshi et al.~\cite{joshi2020} & Noise-injection training + BN-based drift compensation & PCM programming noise and drift & ResNet-32 CIFAR-10 above 93.5\% for one day on PCM hardware & Vision; requires retraining \\
+AIHWKit~\cite{aihwkit,rasch2023} & Simulator with PCM noise model; HW-aware training & Statistical PCM model & Many workloads recovered with HWA training & Per-row tile scaling only \\
+AFM~\cite{afm2025} & HW-aware training of LLMs & Analog noise + I/O quantization & Llama-3.2-1B and Phi-3 near W4A8 baselines & Requires training; one format \\
+Karfakis \& Gupta~\cite{karfakis2026} & Rotations and centering before mapping & PCM / ReRAM device + ADC error & Within a few points of FP for large LLMs & Does not compare PTQ formats \\
+Jia et al.~\cite{jia2021}, CAP-RAM~\cite{capram} & Charge-domain SRAM macros & ADC quantization, capacitor mismatch & ADC-limited operation & CNN workloads \\
+Massive activations~\cite{massive} & Analysis of residual stream & n/a & Abrupt emergence in one early layer across LLM families & Not related to hardware \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Experimental Comparison}
+
+\subsection{Methods and baseline}
+We compare four post-training formats against a BF16 baseline, chosen to span the categories of Table~\ref{tab:taxonomy} that are deployed today:
+\begin{itemize}
+\item \textbf{BF16}: the reference.
+\item \textbf{RTN INT8} (per-channel, W8A16): supported by every stack; the simplest 8-bit format.
+\item \textbf{FP8 block} ($128\times128$ weight blocks): fine-grained low-precision format~\cite{deepseekv3}. Block scales may interact with the analog range.
+\item \textbf{AWQ W4} (group 128, W4A16): the activation-aware weight-only method~\cite{awq}.
+\item \textbf{RTN W4} (group 128): the same grid and group size as AWQ W4 without its scaling. It is a control that separates the effect of AWQ's scaling from that of the 4-bit grid.
+\end{itemize}
+All checkpoints were produced with llm-compressor~\cite{llmcompressor} from the same Llama-3.2-1B base model~\cite{llama3}. AWQ was calibrated on 512 samples from the first English shard of C4, truncated to 512 tokens; RTN and FP8 need no calibration data.
+
+\subsection{Setup}
+\textbf{Hardware.} One NVIDIA L4 GPU (Ada Lovelace, 24\,GB GDDR6, about 300\,GB/s) on a Google Cloud g2-standard-16 VM (16 vCPUs, 64\,GB RAM). All runs of both tracks used this GPU; in total they took about 10 GPU-hours (8.7\,h of logged Track B runs and about 1 to 2\,h for Track A).
+
+\textbf{Software.} Track A: vLLM 0.31.0, lm-evaluation-harness 0.4.13, llm-compressor 0.14.0.1. Track B: AIHWKit 1.1.0 with Torch tiles, PyTorch 2.13 (CUDA 12.9), transformers 5.20.2, compressed-tensors 0.19.0, Python 3.10.12.
+
+\textbf{Track A (GPU).} Accuracy is WikiText word perplexity and ARC-Easy accuracy from lm-evaluation-harness, zero-shot. Systems metrics come from vLLM with prefix caching disabled: time per output token (TPOT) at batch 1 and batch 32 and time to first token (TTFT) at batch 1, with 512-token prompts and 128 output tokens; throughput with 256 concurrent requests of 512 input and 128 output tokens; and weight memory from the vLLM log. Each systems metric is the mean $\pm$ standard deviation over 3 server launches $\times$ 5 runs.
+
+\textbf{Track B (simulated analog).} The quantized weights of each checkpoint are dequantized to their grid values and every decoder linear layer is replaced by an AIHWKit analog tile. Each tile row's absolute maximum maps to the maximum conductance. We use two device models. \emph{PCM}: AIHWKit's \texttt{PCMLikeNoiseModel}, based on measured PCM devices~\cite{nandakumar2019}, with programming noise, drift and read noise, global drift compensation, a 7-bit DAC and a 9-bit ADC, evaluated 1\,s, 1 day and 1 year after programming. \emph{Charge-domain proxy}: no drift; a static per-weight error with the PCM programming-noise shape scaled by $S$; an ideal ADC with $N\in\{5,6,7,8\}$ effective bits; an 8-bit DAC. The levels come from a review of published charge-domain silicon~\cite{valavi2019,jia2020,jia2021,capram,picoram}: measured column noise of 0.4 to 0.7\,LSB rms and INL of about 1 to 2\,LSB give 5 to 7.5 effective bits (central value about 6.5), and capacitor mismatch gives a per-weight error of about 0.05\%, 0.5\% and 1.2\% of full scale (low, central, high), which correspond to $S=0.02$, 0.2 and 0.5. The metric is WikiText-2 token perplexity on 32 windows of 512 tokens (16,384 tokens).
+
+\begin{table}[t]
+\caption{Experimental configuration}
+\label{tab:config}
+\centering\footnotesize
+\begin{tabular}{@{}p{2.2cm}p{5.6cm}@{}}
+\toprule
+Item & Setting \\
+\midrule
+Model & Llama-3.2-1B base, 16 decoder blocks \\
+GPU & 1$\times$ NVIDIA L4 24\,GB (both tracks) \\
+Accuracy (A) & lm-eval 0.4.13: WikiText word ppl, ARC-Easy accuracy \\
+Latency (A) & vLLM 0.31.0, prefix caching off; batch 1 and 32; 512-token prompt, 128 output tokens \\
+Throughput (A) & 256 concurrent requests, 512 in / 128 out \\
+Repeats (A) & 3 server launches $\times$ 5 runs \\
+Simulator (B) & AIHWKit 1.1.0, Torch tiles, per-row scaling, all decoder linear layers \\
+PCM (B) & \texttt{PCMLikeNoiseModel}, global drift compensation, 7-bit DAC, 9-bit ADC; $t$ = 1\,s, 1 day, 1 year; 3 seeds \\
+Charge-domain (B) & No drift; per-weight error $S\in\{0.02,0.1,0.2,0.5\}$; ideal ADC 5--8 effective bits; 8-bit DAC; 2 seeds \\
+Evaluation (B) & WikiText-2 test, 32 windows $\times$ 512 tokens, token ppl \\
+Diagnostics (B) & Per-layer error on 2,048 WikiText-2 train tokens (2 seeds); depth (2 seeds); per-block scan (1 seed); block-1 tests (3 seeds) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:config} summarizes the configuration.
+
+\textbf{Samples and seeds.} PCM results use 3 noise seeds, charge-domain results 2 seeds, the depth analysis 2 seeds, the block-by-block scan 1 seed and the block-1 mechanism tests 3 seeds. We report mean $\pm$ standard deviation and treat differences inside the spread as no measurable difference.
+
+\textbf{Quality checks.} (i) With ideal tiles (all noise and converter effects off) every format reproduces its digital perplexity exactly, and per-layer outputs match to about $3\times10^{-7}$, so the conversion is lossless and all degradation comes from the modeled device. (ii) A validation on six real layers confirmed that tile scaling is per output row: a W4 or FP8 group uses a median 71\% of its row's conductance range (10th percentile 54\%). (iii) We found that vLLM 0.31 enables prefix caching by default and that it had inflated our first TTFT and throughput repeats; those runs were discarded and all reported systems numbers were measured with caching off.
+
+\subsection{Results on the GPU}
+
+\begin{table*}[t]
+\caption{Track A: accuracy and systems metrics on an NVIDIA L4 (vLLM 0.31). Systems metrics: mean $\pm$ std over 3 launches $\times$ 5 runs.}
+\label{tab:gpu}
+\centering\footnotesize
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Format & Word ppl $\downarrow$ & ARC-Easy $\uparrow$ & Weights (GiB) & TPOT bs1 (ms) & TPOT bs32 (ms) & TTFT bs1 (ms) & Output tok/s (256 req) \\
+\midrule
+BF16 & 12.89 & 66.5\% & 2.32 & 10.36 $\pm$ 0.02 & 14.17 $\pm$ 0.06 & 27.3 $\pm$ 2.0 & 2937 $\pm$ 32 \\
+RTN INT8 & 12.91 & 66.5\% & 1.41 & 6.66 $\pm$ 0.01 & 9.99 $\pm$ 0.03 & 27.7 $\pm$ 0.5 & 2948 $\pm$ 14 \\
+FP8 block & 12.97 & 66.4\% & 1.43 & 6.69 $\pm$ 0.01 & 10.03 $\pm$ 0.01 & 27.8 $\pm$ 0.6 & 2935 $\pm$ 14 \\
+AWQ W4 & 15.19 & 63.0\% & 0.98 & 4.83 $\pm$ 0.01 & 8.24 $\pm$ 0.01 & 24.1 $\pm$ 0.6 & 3144 $\pm$ 18 \\
+RTN W4 & 16.22 & 61.4\% & 0.98 & 4.85 $\pm$ 0.01 & 8.27 $\pm$ 0.02 & 24.4 $\pm$ 0.7 & 3143 $\pm$ 17 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:gpu} gives the GPU baseline. The 8-bit formats stay within 0.6\% of BF16 perplexity and match its ARC-Easy accuracy. AWQ W4 loses 18\% perplexity and 3.5 ARC-Easy points; against RTN W4 it recovers about 30\% of the perplexity gap and 1.6 ARC-Easy points, so AWQ works as intended. The accuracy ranking is therefore BF16 $\approx$ INT8 $\approx$ FP8 $>$ AWQ W4 $>$ RTN W4.
+
+Speed follows weight bytes at batch 1, where decode is a matrix-vector product and therefore memory-bound: INT8 and FP8 cut TPOT by 35 to 36\% and W4 by 53\%. At batch 32 the W4 gain shrinks to 42\%, and with 256 concurrent requests, where the GPU is compute-bound and weight-only formats pay for dequantization, INT8 and FP8 are level with BF16 in throughput and W4 is about 7\% faster. FP8 ran through a weight-only Marlin kernel~\cite{marlin}, so its row measures FP8 weights, not W8A8 compute.
+
+The batch-1 numbers fit the memory-bound model of Section~II. Dividing the weight bytes by 300\,GB/s gives about 8.3, 5.0 and 3.5\,ms per token for BF16, INT8 and W4, against 10.36, 6.66 and 4.83\,ms measured; the remaining 1.5 to 2\,ms is spent reading the KV cache, launching kernels and sampling. One decode step at batch 32 takes 14.17\,ms for BF16, only 3.8\,ms more than at batch 1, because the 31 extra tokens reuse the weights already loaded.
+
+\subsection{Results under PCM drift}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_pcm.pdf}
+\caption{WikiText-2 token perplexity under the PCM model, mean $\pm$ std over 3 seeds. BF16, INT8 and FP8 overlap; AWQ W4 degrades least and RTN W4 most.}
+\label{fig:pcm}
+\end{figure}
+
+\begin{table}[t]
+\caption{Degradation under PCM relative to each format's digital token perplexity (mean of 3 seeds)}
+\label{tab:deg}
+\centering\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Format & Digital & PCM 1\,s & PCM 1 day & PCM 1 year \\
+\midrule
+BF16 & 12.48 & 1.76$\times$ & 3.77$\times$ & 18.4$\times$ \\
+RTN INT8 & 12.50 & 1.76$\times$ & 3.78$\times$ & 18.3$\times$ \\
+FP8 block & 12.56 & 1.78$\times$ & 3.85$\times$ & 19.2$\times$ \\
+AWQ W4 & 15.01 & \textbf{1.42}$\times$ & \textbf{1.77}$\times$ & \textbf{3.11}$\times$ \\
+RTN W4 & 16.24 & 2.32$\times$ & 5.72$\times$ & 26.8$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Fig.~\ref{fig:pcm} and Table~\ref{tab:deg} answer Q1 for PCM: the GPU ranking does not transfer. Three observations hold well outside the seed spread.
+
+\textbf{The 8-bit formats behave like BF16.} PCM programming noise is far larger than an 8-bit grid step: in the validation it moved 83\% of INT8 weights and 74\% of FP8 weights to a different grid level, against 4\% of W4 weights. On the device the 8-bit grid is erased, and the three formats degrade identically. After one year INT8, BF16 and FP8 reach 229, 230 and 241, differences well inside the seed standard deviations of 29 to 34.
+
+\textbf{AWQ W4 is the most robust format.} It is already better than INT8 one second after programming (21.35 $\pm$ 0.03 vs 22.01 $\pm$ 0.10), the gap widens with drift (26.5 vs 47.3 after a day; 46.7 vs 229 after a year), and its seed spread is about 8$\times$ smaller (0.3 vs 2.3 at one day).
+
+\textbf{Every format is degraded.} Even the best one-day result, 26.5, is about twice the digital BF16 perplexity. The reversal is a ranking among degraded post-training formats; it is not a claim that PCM is usable without hardware-aware training~\cite{afm2025}.
+
+\subsection{What makes AWQ robust}
+
+\begin{table}[t]
+\caption{Candidate explanations for AWQ's robustness under PCM (1 day unless stated)}
+\label{tab:mech}
+\centering\footnotesize
+\begin{tabular}{@{}p{2.4cm}p{3.3cm}p{1.6cm}@{}}
+\toprule
+Candidate & Test and result & Verdict \\
+\midrule
+4-bit grid & RTN W4, same grid: 5.72$\times$ vs 1.77$\times$ for AWQ & Ruled out \\
+Conductance use & Mean $g_{\mathrm{rel}}$ 0.233--0.238 for all formats & Ruled out \\
+Weight error & Relative weight error 0.159 (BF16/INT8/FP8) vs 0.155 (both W4) & Ruled out \\
+Per-layer output error & Activation-weighted, all layers: 0.071 (BF16) vs 0.081 (AWQ) vs 0.069 (RTN W4) & Ruled out \\
+Depth & Hidden-state error jumps in block 1, then flat & Located \\
+One block & Block 1 alone: 1.61$\times$ (BF16), 1.94$\times$ (RTN W4), 1.05$\times$ (AWQ) & Located \\
+One layer & Block-1 down\_proj alone: 1.53$\times$, 1.80$\times$, 1.03$\times$; other sublayers $\le$1.01$\times$ & Located \\
+Scaling alone & BF16 + AWQ's down\_proj scales, no rounding: 1.04$\times$ & Confirmed \\
+Dose-response & $\alpha$ on down\_proj: U-shaped, optimum near 0.5; AWQ's scales $\approx$0.49; gate/up: no effect & Confirmed \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:mech} lists the explanations we tested for Q2, in order.
+
+\textbf{Not the bit width.} The intuition behind the idea that less bits will be more robust comes from digital margins of noise; a coarse grid will tolerate noise if the value is rounded back to the nearest level. RTN W4 tests it directly and it is the least robust format of all (Table~\ref{tab:deg}). An analog array never rounds again, the calculation will use the conductance that it is stored, therefore what is relevant is the size of noise in relation with the range of weights, not the spacing of the grid.
+
+\textbf{Not the noise each layer receives.} Because each row's maximum maps to the maximum conductance, every PCM error source is worse for weights with a small relative conductance $g_{\mathrm{rel}}=|w|/\max_{\mathrm{row}}|w|$. All five formats use the range alike (Table~\ref{tab:mech}), and their weight-domain error is the same within 3\%. The relative output error of each layer, $\lVert\Delta W X\rVert/\lVert W X\rVert$ with $X$ captured from the clean model on 2,048 WikiText-2 training tokens, is within 5 to 7\% across formats for each projection type, and its energy-weighted aggregate is even highest for AWQ. The effect is therefore not visible layer by layer.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_depth.pdf}
+\caption{Relative error of the hidden states against the digital model after each decoder block, whole model analog at PCM 1 day, 2 seeds. The last point is after block 15 and the final norm.}
+\label{fig:depth}
+\end{figure}
+
+\textbf{The error is set early.} With the whole model analog at one day, the relative error of the hidden states jumps in block 1 (0-indexed) and then stays nearly flat (Fig.~\ref{fig:depth}). In the digital BF16 model, the norm of the residual stream grows from about 0.3k after block 0 to 4.3k after block 1 and barely changes afterwards, the signature of massive activations~\cite{massive}. AWQ cuts the error made at that point (0.37 vs 0.42) and keeps the advantage to the output (0.53 vs 0.74); RTN W4 matches BF16 early and diverges fastest in the last blocks (0.80).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_blocks.pdf}
+\caption{Perplexity when only one decoder block (its 7 linear layers) is analog at PCM 1 day and the rest of the model is digital, relative to the digital model, 1 seed. With 3 seeds, block 1 costs 1.61$\times$ (BF16), 1.94$\times$ (RTN W4) and 1.05$\times$ (AWQ W4).}
+\label{fig:blocks}
+\end{figure}
+
+\textbf{One block decides.} The direct test makes one decoder block analog at a time and keeps the rest digital (Fig.~\ref{fig:blocks}). Every block costs 1.01 to 1.06$\times$ for every format, except block 1. Repeated with 3 seeds, block 1 alone costs 1.61 $\pm$ 0.08$\times$ for BF16 and 1.94 $\pm$ 0.15$\times$ for RTN W4, but 1.05$\times$ for AWQ W4. AWQ's advantage sits in the block where the massive activations are written into the residual stream.
+
+\textbf{The mechanism.} AWQ makes bigger the weights of the input channels with big activations and makes those same activations smaller by the same factor. In an analog tile, the noise of the device over a weight depends on the range of the conductance of the row, not of the value of the weight, therefore the noise of the salient channels will reach the output divided by $s_j$. For channel $j$:
+\begin{equation}
+(w_j s_j + \varepsilon_j)\,\frac{x_j}{s_j} = w_j x_j + \frac{\varepsilon_j x_j}{s_j}.
+\end{equation}
+This is relevant specially where a few very big activations dominate and that happens in block 1. 
+
+\begin{table}[t]
+\caption{Block-1 mechanism tests: perplexity relative to digital with only the named part of block 1 analog (PCM 1 day, rest digital, 3 seeds)}
+\label{tab:block1}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Format & q/k/v & o\_proj & gate+up & down\_proj & whole block \\
+\midrule
+BF16 & 1.007 & 1.006 & 1.007 & \textbf{1.530} & 1.613 \\
+RTN W4 & 1.006 & 1.006 & 1.008 & \textbf{1.800} & 1.936 \\
+AWQ W4 & 1.009 & 1.005 & 1.004 & \textbf{1.028} & 1.048 \\
+\midrule
+BF16 + AWQ scales & & & & & \textbf{1.042} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Testing the mechanism.} Three tests on block 1 support this explanation (Table~\ref{tab:block1}). First, the damage sits in a single layer. With only the down projection of block 1 analog, BF16 rises 1.53$\times$ and RTN W4 1.80$\times$, but AWQ W4 only 1.03$\times$; the attention projections and the gate and up projections cost at most 1.01$\times$ for every format. Second, the scaling alone is enough. We recovered AWQ's per-channel scales from the checkpoint and folded them into the BF16 weights of block 1, without quantizing anything. The digital perplexity is unchanged (12.478), and with block 1 analog the cost is 1.04$\times$, the same as the real AWQ W4 checkpoint (1.05$\times$) and far from BF16's 1.61$\times$. The recovered scales also show that AWQ applies no scaling to the attention or gate and up inputs of this block (their norm scales are exactly 1): its only scaling in block 1 is on the down projection, with factors from 0.10 to 9.95. Third, the effect follows the strength of the scaling. With $s_j=(\overline{|x_j|})^{\alpha}$ on the down projection, normalized as in AWQ, the cost falls from 1.61$\times$ at $\alpha=0$ to 1.06$\times$ at 0.25 and 1.03$\times$ at 0.5, and rises again to 1.17$\times$ at $\alpha=1$, where the scales span a factor of 328 and the remaining channels are probably poorly mapped onto the tile. AWQ's own scales correspond to $\alpha\approx0.49$ (correlation 0.92), close to the optimum. The same scaling applied to the gate and up projections has no effect at any $\alpha$, even with a span of 80,000. AWQ's robustness is therefore not a property of 4-bit weights: it comes from scaling the input channels of the one layer that writes the massive activations, and the 4-bit rounding only costs digital accuracy.
+
+The per-layer data agree. The down projection of block 1 carries 30 to 240$\times$ more output energy than those of blocks 2 to 13, and there AWQ's relative output error is 38\%, 35\% and 17\% lower than BF16's right after programming, at 1\,s and at one day. One puzzle remains: at one year the two per-layer errors are equal (0.163 vs 0.165), yet AWQ's perplexity advantage is then largest.
+
+\textbf{The massive values themselves.} A last test resolves the puzzle (whole model analog, 2 seeds). After block 1, 2,754 entries of the hidden state exceed 100 times its median magnitude and carry 99.4\% of its energy; the 128 largest all sit on the first token, in four channels. AWQ does not preserve these massive values better: their relative error is 0.39 for BF16 and 0.37 for AWQ W4 at one day (0.51 and 0.49 at one year), and both keep about the same share of their magnitude (63\% vs 65\% at one day, 50\% vs 52\% at one year). The difference lies in everything else. On the non-massive entries the relative error is 2.13 for BF16 against 0.41 for AWQ W4 at one day (2.33 vs 0.53 at one year), and RTN INT8 (2.12) and RTN W4 (2.02) behave like BF16. Tokens after the first show the same error for both formats (0.48 vs 0.47), so the excess sits mostly on the first token, outside its massive channels: without AWQ's scaling, the noise on the massive values spills into the other coordinates of that token, which then carry an error twice their own size. Because the massive entries dominate the energy, an aggregate error metric cannot see this, which is why the per-layer errors look equal while perplexity does not. The first token is the one that acts as an attention sink~\cite{sinks}, which may be how this error reaches every later token; we did not test that link.
+
+\subsection{Results on the charge-domain proxy}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_cd.pdf}
+\caption{Charge-domain proxy: token perplexity against effective ADC bits at the central per-weight error ($S=0.2$, about 0.5\% of full scale), 2 seeds. Shaded: range of published charge-domain chips.}
+\label{fig:cd}
+\end{figure}
+
+Fig.~\ref{fig:cd} answers Q3. With 8 or 7 effective ADC bits the GPU ranking holds: at 7 bits RTN INT8 reaches 15.8 and AWQ W4 17.0. At 6 bits it flips: AWQ W4 26.1, RTN INT8 32.9, and RTN W4 is again the worst at 57.3. At 5 bits every format collapses (565 to 1125). Published chips, at about 6.5 effective bits, sit at this boundary.
+
+The per-weight error barely matters. At 7 bits, $S=0.02$, 0.1, 0.2 and 0.5 give BF16 perplexities of 15.77, 15.72, 15.78 and 16.20, so a 24-fold change in per-weight error moves the result by under 3\%. The ADC decides, as the charge-domain literature predicts~\cite{jia2021,gonugondla2022}.
+
+\begin{table}[t]
+\caption{Charge-domain proxy: token perplexity by effective ADC bits at central ($S=0.2$) and high ($S=0.5$) per-weight error, mean of 2 seeds}
+\label{tab:cd}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccc|ccc@{}}
+\toprule
+ & \multicolumn{4}{c|}{$S=0.2$} & \multicolumn{3}{c}{$S=0.5$} \\
+Format & 8 b & 7 b & 6 b & 5 b & 8 b & 7 b & 6 b \\
+\midrule
+BF16 & 13.68 & 15.78 & 34.06 & 736 & 13.89 & 16.20 & 34.36 \\
+RTN INT8 & 13.58 & 15.79 & 32.89 & 742 & 13.81 & 16.31 & 33.64 \\
+FP8 block & 13.72 & 16.05 & 33.48 & 766 & 13.93 & 16.44 & 35.97 \\
+AWQ W4 & 15.55 & 17.04 & \textbf{26.08} & \textbf{565} & 15.98 & 17.66 & \textbf{28.37} \\
+RTN W4 & 17.40 & 18.79 & 57.28 & 1125 & 17.51 & 19.40 & 56.63 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ranking across all setups}
+
+\begin{table}[t]
+\caption{Rank of each format in each setup (1 = lowest perplexity). Ranks between BF16, INT8 and FP8 under analog noise are within the seed spread.}
+\label{tab:rank}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+ & GPU & \multicolumn{3}{c}{PCM} & \multicolumn{4}{c}{Charge-domain, ADC bits} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-9}
+Format & & 1\,s & 1\,d & 1\,y & 8 & 7 & 6 & 5 \\
+\midrule
+BF16 & 1 & 2 & 2 & 3 & 2 & 1 & 4 & 2 \\
+RTN INT8 & 2 & 3 & 3 & 2 & 1 & 2 & 2 & 3 \\
+FP8 block & 3 & 4 & 4 & 4 & 3 & 3 & 3 & 4 \\
+AWQ W4 & 4 & \textbf{1} & \textbf{1} & \textbf{1} & 4 & 4 & \textbf{1} & \textbf{1} \\
+RTN W4 & 5 & 5 & 5 & 5 & 5 & 5 & 5 & 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:rank} summarizes Q1 and Q3 in one view. Two regimes appear. Where the noise is small relative to the 4-bit rounding error (charge-domain with 7 or 8 effective bits), the GPU ranking holds. Where the noise dominates (any PCM setting, or 6 bits or fewer), AWQ W4 moves to first place. RTN W4 is last everywhere, and the order among the three 8-bit or 16-bit formats changes from setup to setup but always within the seed spread, so it carries no information once noise is present.
+
+The result is robust to the per-weight error level. At the high end of published capacitor mismatch ($S=0.5$, about 1.2\% of full scale) the flip at 6 bits remains: AWQ W4 28.4 against RTN INT8 33.6 and BF16 34.4, while at 7 bits the GPU order is unchanged (RTN INT8 16.3, AWQ W4 17.7).
+
+\textbf{Simulation cost.} Programming PCM weights on the GPU instead of the CPU reduced the time per setup from 1,244\,s to 89\,s, which made the full sweep (five checkpoints, eight PCM and charge-domain setups, 2 to 3 seeds, plus the depth and per-block analyses) feasible on a single L4, at about 10 GPU-hours for both tracks.
+
+\subsection{Comparison with published results}
+
+\begin{table*}[t]
+\caption{Our results against published claims}
+\label{tab:pub}
+\centering\footnotesize
+\begin{tabular}{@{}p{3.2cm}p{4.6cm}p{4.6cm}p{4.2cm}@{}}
+\toprule
+Claim & Published & Ours & Agreement \\
+\midrule
+AWQ beats RTN at W4 g128~\cite{awq} & Llama-2-7B ppl: FP16 5.47, RTN 5.73, AWQ 5.60 (about half the gap recovered) & Llama-3.2-1B word ppl: BF16 12.89, RTN W4 16.22, AWQ 15.19 (about 30\% recovered) & Yes in direction. Larger loss for a small Llama-3 model, consistent with~\cite{llama3quant} \\
+Fine-grained FP8 is near BF16~\cite{deepseekv3} & Relative loss below 0.25\% (training) & +0.6\% word ppl, same ARC-Easy (inference, weight-only) & Yes \\
+W4 speeds up decode~\cite{awq,marlin} & Large speedups for memory-bound decode & TPOT $-53\%$ at batch 1, throughput $+7\%$ at 256 requests & Yes; gain shrinks when compute-bound \\
+Off-the-shelf LLMs degrade on AIMC~\cite{afm2025} & Cannot reach 4-bit-level accuracy without training & Best PCM one-day result 26.5 vs 12.48 digital & Yes \\
+PCM accuracy decays with drift despite compensation~\cite{joshi2020} & Shown on ResNets & Degradation grows from 1\,s to 1 year for all formats & Yes \\
+Charge-domain chips are ADC-limited~\cite{jia2021,gonugondla2022} & ADC dominates the error & 24$\times$ change in weight error moves ppl $<$3\%; 7$\to$6 ADC bits doubles it & Yes \\
+Massive activations appear abruptly early~\cite{massive} & Llama-2-7B: first in layer 2, then constant & Llama-3.2-1B: residual norm 0.3k $\to$ 4.3k in block 1, then flat & Yes \\
+GPU ranking transfers to AIMC & No published claim & Reverses under PCM drift and at 6 ADC bits & New \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:pub} checks every result that has a published counterpart. All of them agree in direction. The one quantitative difference is the size of the 4-bit loss: AWQ recovers about 30\% of the RTN gap on Llama-3.2-1B against about half on Llama-2-7B in the AWQ paper. Small models have less redundancy, and Llama-3 models are known to degrade more under low-bit quantization than Llama-2~\cite{llama3quant}. The ranking question itself has no published counterpart.
+
+\section{Discussion}
+
+\textbf{Trade-offs.} In a GPU, choosing between weights of 8 or 4 bits is a compromise between precision and speed: 8 bits is almost free but it gives less speed, and 4 bits can double speed with batch 1 but it costs 18\% of perplexity. In analog hardware, the compromise changes. The programming noise deletes the extra precision of the 8 bits formats, so they do not provide anything extra with respect to BF16, meanwhile 4 bits with scaling with regards to the activations is the most robust option under drift. A choice of format based on GPU evidence would pick the wrong format for a PCM accelerator.
+
+\textbf{Where it holds.} The inversion of the ranking depends on the noise regime. With strong noise (PCM drift or 6 effective bits of ADC) AWQ wins, with 7 or more effective bits in charge domain hardware the ranking of the GPU is maintained. Because the published charge domain chips are in the range of 6.5 bits, for a real chip the answer cannot be supposed: it has to be measured.
+
+\textbf{Why activations matter.} Robustness to analog noise is not a property of the weight grid but of how the format treats the channels that multiply large activations. One layer, the down projection that writes the massive activations, explains AWQ's whole advantage, and scaling it alone is enough. This suggests a cheap direction for analog deployment that does not depend on the bit width: apply activation-aware scaling to that layer, in any format, or keep it digital.
+
+\textbf{Recommendations.} For practitioners deploying an existing checkpoint on analog hardware: (i) do not choose the format from GPU accuracy tables; (ii) do not expect 8-bit formats to beat BF16 when programming noise is larger than their grid step; (iii) prefer activation-aware formats, and check the early block where massive activations form. For chip designers, the effective ADC resolution is the parameter that decides whether the GPU ranking holds; one effective bit around 6 to 7 changes the answer. For quantization research, a format's robustness to stochastic weight noise is a property worth reporting next to its rounding error.
+
+\textbf{What did not work.} The single-source PCM ablations (programming noise, drift and read noise separately) were configured but not run for lack of time. The per-layer output error did not track perplexity, which ruled out the simplest mechanism and led to the depth analysis.
+
+\textbf{Threats to validity.}
+\begin{itemize}
+\item AIHWKit scales each tile per output row, so AWQ's group scales and FP8's block scales are not represented. A chip that maps groups separately could change the results.
+\item The charge-domain proxy uses the PCM noise shape and an ideal ADC, and does not model per-column gain and offset mismatch, which is systematic in real macros~\cite{capram}. These could move the 6--7-bit boundary.
+\item Layer-level diagnostics use AIHWKit's noise functions without DAC and ADC; perplexities and the depth analysis use the full tile simulation.
+\item The block-by-block scan uses one seed and three formats; small differences between the other blocks are not resolved, though the block-1 values were confirmed with 3 seeds.
+\item The block-1 tests cover PCM at one day only. The scales for the $\alpha$ test come from 2,048 calibration tokens, and recovering AWQ's scales assumes llm-compressor's folding (norm to q/k/v and gate/up, up to down), which the weight residuals confirm for block 1.
+\item Activation quantization is not modeled in Track B (the DAC replaces it), and FP8 ran weight-only on the GPU.
+\item With 3 seeds and 16k tokens, small gaps (e.g.\ 21.35 vs 22.01 at PCM 1\,s) are not resolved, and all results come from one 1B model. Massive activations appear in many LLM families~\cite{massive}, which makes the mechanism plausible beyond this model, but we did not test it.
+\end{itemize}
+
+\textbf{Open problems.} Does the error that BF16 spreads over the first token reach later tokens through its role as an attention sink? Does scaling the block-1 down projection make a BF16 or 8-bit checkpoint as robust as AWQ when the whole model is analog? Does the reversal survive a mapping that represents group and block scales? Does per-column mismatch move the charge-domain boundary? And does real charge-domain hardware behave like the proxy at 7 bits or at 6?
+
+\section{Conclusion}
+The ranking of quantization formats measured on a GPU does not predict which format survives analog hardware. Under PCM drift the order reverses; on charge-domain hardware it holds or reverses depending on the effective ADC resolution, and published chips sit at the boundary. The format that turned out most robust, AWQ W4, is robust not because of its bit width but because its activation-aware scaling protects the one layer that writes the model's massive activations; the scaling alone, without 4-bit rounding, reproduces the protection. A method designed for GPUs is, by accident, the best defense against analog noise among the formats we tested.
+
+\section*{Contribution Statement}
+This is an individual project. Corina Rios defined the question, reviewed the literature, wrote all code, ran every experiment on the GPU and simulation tracks, analyzed the results, and wrote the paper and the presentation.
+
+\section*{Statement of AI Tool Use}
+AI tools (Claude and other models) were used to help write and review the experiment code, with rounds of checks across different models, and the final decisions on code, experiments and conclusions were taken by the author. They were also used to summarize papers, with every cited claim checked against the original, to produce a first draft of this paper and of the slides from the author's results and notes, and to edit the English. Every number in the paper was traced to the result files in the repository. \chk{adjust to what you actually did}
+
+\section*{Reproducibility}
+All numbers come from \texttt{results/summary.csv}, regenerated by \texttt{analysis/collect\_results.py} from the per-run JSON files, each of which records the code commit, host, GPU and package versions. The repository contains the quantization, benchmarking and simulation scripts with fixed seeds and pinned package versions.
+
+\begin{thebibliography}{99}\footnotesize
+\bibitem{awq} J. Lin \emph{et al.}, ``AWQ: Activation-aware weight quantization for on-device LLM compression and acceleration,'' in \emph{Proc. MLSys}, 2024.
+\bibitem{gptq} E. Frantar, S. Ashkboos, T. Hoefler, D. Alistarh, ``GPTQ: Accurate post-training quantization for generative pre-trained transformers,'' in \emph{Proc. ICLR}, 2023.
+\bibitem{llmint8} T. Dettmers, M. Lewis, Y. Belkada, L. Zettlemoyer, ``LLM.int8(): 8-bit matrix multiplication for transformers at scale,'' in \emph{Proc. NeurIPS}, 2022.
+\bibitem{smoothquant} G. Xiao \emph{et al.}, ``SmoothQuant: Accurate and efficient post-training quantization for large language models,'' in \emph{Proc. ICML}, 2023.
+\bibitem{fp8} P. Micikevicius \emph{et al.}, ``FP8 formats for deep learning,'' arXiv:2209.05433, 2022.
+\bibitem{mx} B. D. Rouhani \emph{et al.}, ``Microscaling data formats for deep learning,'' arXiv:2310.10537, 2023.
+\bibitem{deepseekv3} DeepSeek-AI, ``DeepSeek-V3 technical report,'' arXiv:2412.19437, 2024.
+\bibitem{vllm} W. Kwon \emph{et al.}, ``Efficient memory management for large language model serving with PagedAttention,'' in \emph{Proc. SOSP}, 2023.
+\bibitem{marlin} E. Frantar \emph{et al.}, ``MARLIN: Mixed-precision auto-regressive parallel inference on large language models,'' arXiv:2408.11743, 2024.
+\bibitem{llama3} A. Grattafiori \emph{et al.}, ``The Llama 3 herd of models,'' arXiv:2407.21783, 2024.
+\bibitem{llama3quant} W. Huang \emph{et al.}, ``An empirical study of LLaMA3 quantization: From LLMs to MLLMs,'' \emph{Visual Intelligence}, 2024.
+\bibitem{massive} M. Sun, X. Chen, J. Z. Kolter, Z. Liu, ``Massive activations in large language models,'' in \emph{Proc. COLM}, 2024.
+\bibitem{verma2019} N. Verma \emph{et al.}, ``In-memory computing: Advances and prospects,'' \emph{IEEE Solid-State Circuits Mag.}, vol. 11, no. 3, 2019.
+\bibitem{sebastian2020} A. Sebastian, M. Le Gallo, R. Khaddam-Aljameh, E. Eleftheriou, ``Memory devices and applications for in-memory computing,'' \emph{Nature Nanotechnology}, vol. 15, 2020.
+\bibitem{valavi2019} H. Valavi, P. J. Ramadge, E. Nestler, N. Verma, ``A 64-tile 2.4-Mb in-memory-computing CNN accelerator employing charge-domain compute,'' \emph{IEEE JSSC}, vol. 54, no. 6, pp. 1789--1799, 2019.
+\bibitem{jia2020} H. Jia \emph{et al.}, ``A programmable heterogeneous microprocessor based on bit-scalable in-memory computing,'' \emph{IEEE JSSC}, vol. 55, no. 9, pp. 2609--2621, 2020.
+\bibitem{jia2021} H. Jia \emph{et al.}, ``A programmable neural-network inference accelerator based on scalable in-memory computing,'' in \emph{Proc. ISSCC}, 2021.
+\bibitem{capram} Z. Chen \emph{et al.}, ``CAP-RAM: A charge-domain in-memory computing 6T-SRAM for accurate and precision-programmable CNN inference,'' \emph{IEEE JSSC}, vol. 56, no. 6, pp. 1924--1935, 2021.
+\bibitem{picoram} Z. Chen \emph{et al.}, ``PICO-RAM: A PVT-insensitive analog compute-in-memory SRAM macro with in-situ multi-bit charge computing and 6T thin-cell-compatible layout,'' \emph{IEEE JSSC}, 2024.
+\bibitem{gonugondla2022} S. K. Gonugondla, C. Sakr, H. Dbouk, N. R. Shanbhag, ``Fundamental limits on energy-delay-accuracy of in-memory architectures in inference applications,'' \emph{IEEE TCAD}, vol. 41, no. 10, pp. 3188--3201, 2022.
+\bibitem{joshi2020} V. Joshi \emph{et al.}, ``Accurate deep neural network inference using computational phase-change memory,'' \emph{Nature Communications}, vol. 11, 2473, 2020.
+\bibitem{nandakumar2019} S. R. Nandakumar \emph{et al.}, ``Phase-change memory models for deep learning training and inference,'' in \emph{Proc. ICECS}, 2019.
+\bibitem{aihwkit} M. J. Rasch \emph{et al.}, ``A flexible and fast PyTorch toolkit for simulating training and inference on analog crossbar arrays,'' in \emph{Proc. AICAS}, 2021.
+\bibitem{rasch2023} M. J. Rasch \emph{et al.}, ``Hardware-aware training for large-scale and diverse deep learning inference workloads using in-memory computing-based accelerators,'' \emph{Nature Communications}, vol. 14, 5282, 2023.
+\bibitem{lg2023} M. Le Gallo \emph{et al.}, ``A 64-core mixed-signal in-memory compute chip based on phase-change memory for deep neural network inference,'' \emph{Nature Electronics}, vol. 6, pp. 680--693, 2023.
+\bibitem{afm2025} J. B\"uchel \emph{et al.}, ``Analog foundation models,'' in \emph{Proc. NeurIPS}, 2025.
+\bibitem{karfakis2026} G. Karfakis, P. Gupta, ``Enabling retraining-free accurate inference in analog compute in memory accelerators,'' arXiv:2611.08693, 2026.
+\bibitem{sinks} G. Xiao, Y. Tian, B. Chen, S. Han, M. Lewis, ``Efficient streaming language models with attention sinks,'' in \emph{Proc. ICLR}, 2024.
+\bibitem{bondarenko} Y. Bondarenko, M. Nagel, T. Blankevoort, ``Quantizable transformers: Removing outliers by helping attention heads do nothing,'' in \emph{Proc. NeurIPS}, 2023.
+\bibitem{llmcompressor} vLLM Project, ``LLM Compressor,'' \url{https://github.com/vllm-project/llm-compressor}.
+\end{thebibliography}
+
+\end{document}
