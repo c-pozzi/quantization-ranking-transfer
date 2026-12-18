@@ -294,12 +294,16 @@ commit, GPU, package versions and command line.
 ## 8. AI tool use
 
 AI tools (Claude and other models) were used to help write and review the
-experiment code, with rounds of checks across different models, and the final
-decisions on code, experiments and conclusions were taken by the author. They
-were also used to summarize papers, with every cited claim checked against the
-original, to produce a first draft of the paper and of the slides from the
-author's results and notes, and to edit the English. Every number in the paper
-was traced to the result files in this repository.
+experiment code, with rounds of checks across different models; to run the
+experiment jobs on the cloud VM and aggregate the results; and to help
+interpret them. The final decisions on code, experiments and conclusions were
+taken by the author. Code was validated before use (an ideal analog setup
+reproduces digital perplexity exactly, layer-wise mapping checks, synthetic
+tests with known answers). They were also used to summarize papers, with every
+cited claim checked against the original, to produce a first draft of this
+paper and of the slides from the author's results and notes, and to edit the
+English. Every number in the paper was traced to the result files in this
+repository.
 
 ## 9. License and citation
 
