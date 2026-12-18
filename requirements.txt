@@ -1,21 +1,11 @@
-# Reference list only. The exact, working installs (three envs with pinned
-# versions: Track B .venv, Track A .venv-gpu and .venv-quant) are in scripts/setup_vm.sh.
-
-# Quantization and serving
-llmcompressor
-vllm
-transformers
-torch
-accelerate
-
-# Evaluation
-lm-eval
-
-# Analog simulation
-aihwkit
-
-# Analysis and plotting
-pandas
-matplotlib
-seaborn
-numpy
+# The project uses three Python 3.10 environments, because vLLM and
+# llm-compressor pin different compressed-tensors versions. Exact versions,
+# frozen from the VM the results were produced on:
+#
+#   requirements/track_b.txt         .venv        AIHWKit 1.1.0, torch 2.13.0+cu129, transformers 5.20.2
+#   requirements/track_a_serve.txt   .venv-gpu    vLLM 0.31.0, lm-eval 0.4.13, transformers 5.17.0
+#   requirements/track_a_quant.txt   .venv-quant  llmcompressor 0.14.0.1, transformers 5.17.0
+#
+# scripts/setup_vm.sh builds all three. To install with the exact pins:
+#   python3.10 -m venv .venv && .venv/bin/pip install -r requirements/track_b.txt
+-r requirements/track_b.txt

@@ -51,3 +51,6 @@ SLLM-Project-Proposal*
 *.pdf
 *_bundle/
 *_bundle.zip
+# ...except the final deliverables
+!deliverables/*.pdf
+!deliverables/*.pptx
